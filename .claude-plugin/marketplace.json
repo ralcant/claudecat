@@ -1,0 +1,14 @@
+{
+  "name": "claudecat",
+  "description": "claudecat: a desktop cat for Claude Code",
+  "owner": {
+    "name": "Raul Alcantara"
+  },
+  "plugins": [
+    {
+      "name": "claudecat",
+      "source": "./",
+      "description": "A cat that keeps you company in the corner of your Mac while Claude Code works."
+    }
+  ]
+}

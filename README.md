@@ -1,0 +1,245 @@
+# claudecat
+
+A cat that sits in the corner of your Mac while Claude Code works.
+
+It shows which session is busy and what Claude is doing right now ("Editing upload.ts",
+"Run upload tests"), perks up when Claude needs your OK, and yawns when the turn is done. In
+between it behaves like a cat: it kneads, grooms, follows your cursor, dozes through long tasks,
+leans into your hand when you pet it, and does not like having its tail touched.
+
+![The cat working, with the session name and current activity](design/snapshots/working.png)
+
+- [What it shows](#what-it-shows)
+- [Install](#install)
+- [Using it](#using-it)
+- [The cat's behaviors](#the-cats-behaviors)
+- [Skins: make it look like your cat](#skins-make-it-look-like-your-cat)
+- [How it works](#how-it-works)
+- [Privacy](#privacy)
+- [Troubleshooting](#troubleshooting)
+- [Uninstall](#uninstall)
+- [Development](#development)
+
+## What it shows
+
+| | |
+|---|---|
+| ![](design/snapshots/working.png) | **Working.** The card shows the session's name and what Claude is doing right now, taken from each tool call. A `+1` means another session is busy too. |
+| ![](design/snapshots/greeting.png) | **Just started.** Right after you send a prompt, the card shows the prompt. The cat greets you with a question-mark tail. |
+| ![](design/snapshots/attention.png) | **Needs you.** Claude is waiting for a permission or an answer. The card says why; the cat's eyes go wide and a `!` bounces. |
+| ![](design/snapshots/done.png) | **Done.** When the last busy session finishes, the cat yawns, shows a ✓, and slides away after a couple of seconds. |
+
+The name is the session title if you've set one with `/rename`, otherwise the project folder.
+Claude Code doesn't pass its auto-generated session titles to hooks, so those can't be shown.
+
+**Several sessions at once.** There is one cat. It shows the session that matters most: one
+waiting for you beats one that's working, and among equals the most recently active wins. The
+`+N` badge counts the other busy sessions. The cat leaves only when all of them are finished.
+
+**Where it works.** Claude Code in the terminal, the Claude desktop app's Code tab, and the IDE
+extensions: anything that runs Claude Code on your Mac. It can't show up for claude.ai chat or
+for cloud and SSH sessions, because those don't run anything on your Mac.
+
+## Install
+
+Requires macOS 14 (Sonoma) or later, on Apple silicon or Intel.
+
+### As a Claude Code plugin (recommended)
+
+Inside Claude Code:
+
+```
+/plugin marketplace add ralcant/claudecat
+/plugin install claudecat@claudecat
+```
+
+The plugin brings its own hooks and a prebuilt binary, so there's nothing to compile and no
+settings to edit. Send a prompt in a new session and the cat appears.
+
+While the repository is private, adding the marketplace only works for GitHub accounts with
+access to it, with git credentials set up (for example through `gh auth login`).
+
+### From source
+
+```bash
+git clone https://github.com/ralcant/claudecat.git
+cd claudecat
+./install.sh
+```
+
+This builds the binary (needs the Xcode Command Line Tools: `xcode-select --install`) and adds
+the hooks to `~/.claude/settings.json`, after saving a backup to
+`~/.claude/settings.json.claudecat-backup`.
+
+Use one method, not both, or every hook will run twice.
+
+## Using it
+
+There's nothing to start: Claude Code launches the cat on your first prompt, and it quits by
+itself after 30 minutes with nothing to do.
+
+```bash
+claudecat demo        # see every state once, with two fake sessions, no Claude needed
+claudecat skin        # list skins and show the current one
+claudecat quit        # stop the overlay now
+```
+
+With the plugin, `claudecat` is at `~/.claude/plugins/…/claudecat/bin/claudecat`; inside Claude
+Code you can also just ask Claude to run it. From source, it's `./bin/claudecat`.
+
+You can drag the card to move it for the current session.
+
+## The cat's behaviors
+
+Everything is drawn in code from about 40 vector shapes. Each behavior just moves a few numbers
+(eyelids, pupils, each ear's angle, paw lifts, the tail's curve), and every number eases toward
+its target, so nothing snaps.
+
+| Behavior | When | |
+|---|---|---|
+| Kneading | While Claude works | ![](design/snapshots/working.png) |
+| Petting: leans into your hand, eyes `^ ^`, purrs, hearts | Stroke its head or body with the cursor | ![](design/snapshots/petting.png) |
+| Tail touched: ears flat, glare, puffed tail whipped away | Put the cursor on its tail | ![](design/snapshots/annoyed.png) |
+| Grooming a paw | Now and then while idle | ![](design/snapshots/grooming.png) |
+| Following the cursor with its eyes | Whenever the cursor moves, anywhere on screen | ![](design/snapshots/looking.png) |
+| Hunting: dilated pupils, butt wiggle, chattering | The cursor keeps darting around close by | ![](design/snapshots/hunting.png) |
+| Dozing, with drifting z's | A long task and nobody around for 40 seconds | ![](design/snapshots/sleepy.png) |
+
+It also looks around, slow-blinks, twitches and swivels its ears, tilts its head, flicks its
+tail and yawns, every few seconds at random.
+
+## Skins: make it look like your cat
+
+A skin is one JSON file with the cat's colors and, if you like, everything it says. Five are
+built in:
+
+```bash
+claudecat skin tabby      # the default brown mackerel tabby
+claudecat skin ginger
+claudecat skin tuxedo
+claudecat skin void       # a black cat
+claudecat skin grey
+claudecat skin reset
+```
+
+**Make one from a photo.** With the plugin installed, run `/claudecat:skin` in Claude Code and
+attach a photo of your cat, or describe it. Claude picks the colors, switches to the new skin,
+renders a preview, and adjusts it. You can give it your cat's name and personality too.
+
+**Write one yourself.** Every field is optional:
+
+```json
+{
+  "name": "Mochi",
+  "pattern": "tabby",
+  "colors": { "fur": "#A48C70", "stripe": "#4E4034", "cream": "#EAE0D0", "eyes": "#C9BE5E" },
+  "text": {
+    "working": ["Supervising.", "Sitting on the keyboard… jk"],
+    "done": ["Purrfect. Back to you."],
+    "annoyed": ["Hey! Not the tail."]
+  }
+}
+```
+
+```bash
+claudecat skin ~/Downloads/mochi.json   # a .zip containing one .json also works
+```
+
+The cat updates within a second. To share a skin, send the file. The full list of fields is in
+[SKINS.md](SKINS.md).
+
+## How it works
+
+```
+Claude Code ── hook event ──▶ claudecat hook ──▶ ~/.claude-cat/sessions/<session>.json
+                                     │
+                                     └─ starts the overlay if it isn't running
+                                                │
+claudecat run (the overlay) ◀── reads every 0.25 s ──┘
+```
+
+`claudecat` is one Swift binary with no app bundle, no network access, and no special
+permissions. It plays two roles:
+
+- **`claudecat hook`** is what Claude Code runs on each event. It reads the event from stdin,
+  updates that session's small JSON file, and starts the overlay if needed. It takes a few
+  milliseconds.
+- **`claudecat run`** is the overlay: a borderless, non-activating panel in the bottom-right
+  corner. It never takes keyboard focus, shows on every Space and over full-screen apps, and
+  quits after 30 idle minutes.
+
+| Hook event | What the cat does |
+|---|---|
+| `UserPromptSubmit` | Session is working; the card shows your prompt |
+| `PreToolUse` | Card shows what the tool is doing ("Editing upload.ts") |
+| `PostToolUse` | Back to working after you approve a permission |
+| `Notification` (permission, question) | Needs you, with the reason |
+| `Stop` | Done for this session |
+| `SessionEnd` | Forgets the session |
+
+## Privacy
+
+Everything stays on your Mac. claudecat makes no network requests. Per session it keeps the
+project folder name, the first line of your latest prompt (up to 120 characters), and a short
+description of the current tool call, in `~/.claude-cat/sessions/`. Each file is deleted a few
+seconds after the session's turn ends, when the session closes, or after 6 hours at most.
+
+## Troubleshooting
+
+**The cat doesn't appear.** Start a new Claude Code session; existing sessions may not have
+loaded the hooks. Then check the overlay itself with `claudecat demo`. If the demo works but
+Claude Code doesn't trigger it, check the hooks are installed: `/plugin` should list claudecat
+as enabled, or, for source installs, `~/.claude/settings.json` should contain `claudecat hook`.
+
+**The cat stays after everything's finished.** A session probably crashed without ending. Run
+`rm ~/.claude-cat/sessions/*` and it leaves within a second.
+
+**Everything happens twice.** You have both the plugin and the source install. Remove one:
+`./bin/claudecat uninstall-hooks` removes the source-install hooks.
+
+**"Claude needs you" never shows.** It relies on Claude Code's `Notification` hook. If your
+version doesn't send it for permission prompts, the cat keeps showing "working" while it waits.
+
+**macOS blocks the binary.** That only happens to files downloaded with a browser. Clear the flag
+with `xattr -d com.apple.quarantine bin/claudecat`, or build from source.
+
+## Uninstall
+
+Plugin: run `/plugin`, uninstall claudecat, then `rm -rf ~/.claude-cat`.
+
+From source: `./uninstall.sh` removes the hooks, stops the overlay and deletes `~/.claude-cat`.
+
+## Development
+
+```bash
+./build.sh                                  # universal binary in bin/
+./bin/claudecat demo                        # every state once
+./bin/claudecat snapshot design/snapshots   # re-render the README images
+./Tests/run-jitter.sh                       # check no animation shakes
+claude plugin validate .
+```
+
+| Path | What's in it |
+|---|---|
+| `Sources/Hooks.swift` | Hook events to session state; tool calls to "Editing upload.ts" |
+| `Sources/State.swift` | Session files and starting the overlay |
+| `Sources/Brain.swift` | Behavior: idle actions, petting, tail, hunting, dozing |
+| `Sources/Draw.swift` | The cat drawing |
+| `Sources/Overlay.swift` | The panel and card |
+| `Sources/Skin.swift` | Skins and the built-in ones |
+| `Sources/main.swift` | Command line, demo and snapshots |
+| `hooks/hooks.json`, `.claude-plugin/` | Plugin and marketplace manifests |
+| `commands/skin.md` | The `/claudecat:skin` command |
+| `design/preview.html` | Interactive browser preview, with the behavior code ported to JavaScript |
+| `Tests/jitter.swift` | Runs the behavior code for minutes at 60 fps and flags anything that shakes |
+
+`Brain.swift` and `Draw.swift` are mirrored in `design/preview.html`. Change both together.
+
+Set `CLAUDECAT_DEBUG=/tmp/frames.txt` when running `claudecat run` to log frame times.
+
+**Releasing.** Bump `version` in `.claude-plugin/plugin.json`, run `./build.sh`, commit the
+rebuilt `bin/claudecat`, and push. Plugin users get the update through `/plugin`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

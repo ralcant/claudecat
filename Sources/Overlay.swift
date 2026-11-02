@@ -1,0 +1,355 @@
+// The floating panel: card, cat, and what each session is up to.
+
+import AppKit
+import SwiftUI
+
+let panelSize = CGSize(width: 364, height: 180)
+let catOrigin = CGPoint(x: 18, y: 26)   // where the 140×130 cat drawing sits in the panel
+
+enum Accent {
+    static let card = Color(hex: 0x1E1915, opacity: 0.94)
+    static let text = Color(hex: 0xFFF4EA)
+    static let heart = Color(hex: 0xFF7A90)
+    static func of(_ m: Mode) -> Color {
+        switch m {
+        case .working: Color(hex: 0xE07A52)
+        case .attention: Color(hex: 0xF5B83D)
+        case .done: Color(hex: 0x7CC88A)
+        }
+    }
+}
+
+struct Heart: Identifiable {
+    let id = UUID()
+    let born: Date
+    let x: CGFloat
+}
+
+@MainActor final class CatModel: ObservableObject {
+    @Published var mode: Mode = .working
+    @Published var session = SessionRecord()
+    @Published var others = 0               // other busy sessions
+    @Published var since = Date()
+    @Published var visible = false
+    @Published var hearts: [Heart] = []
+    @Published var skin = Skin.load()
+
+    let brain = CatBrain()
+    var petTime: Double = -1e9
+    var tailTime: Double = -1e9
+    var pointer: CGPoint?                   // last stroke, cat coordinates
+    var panelFrame: CGRect = .zero
+    private var lastPoint: CGPoint?
+    private var stroke: CGFloat = 0
+    private var hearted: CGFloat = 0
+    private var lastMove: Double = 0
+    var lastPose = Pose()
+
+    func pointer(at p: CGPoint) {
+        let c = CGPoint(x: p.x - catOrigin.x, y: p.y - catOrigin.y)
+        let now = Date().timeIntervalSinceReferenceDate
+        if touchesTail(c, lastPose) {                     // the tail: hands off
+            tailTime = now
+            lastPoint = nil
+            return
+        }
+        // Head and body only. A stroke counts once the cursor has really moved across the cat,
+        // so a resting or passing cursor doesn't flicker the cat between moods.
+        guard c.x > 26, c.x < 112, c.y > -4, c.y < 122 else { lastPoint = nil; stroke = 0; return }
+        if let last = lastPoint {
+            let d = hypot(p.x - last.x, p.y - last.y)
+            if now - lastMove > 0.6 { stroke = 0 }
+            if d > 1 { stroke += d; lastMove = now }
+            if stroke > 18 {
+                petTime = now
+                pointer = c
+                hearted += d
+                if hearted > 110 {
+                    hearted = 0
+                    hearts.append(Heart(born: Date(), x: p.x))
+                }
+            }
+        }
+        lastPoint = p
+    }
+
+    func pointerLeft() { lastPoint = nil; stroke = 0 }
+
+    func mouseInCat() -> CGPoint? {
+        guard panelFrame != .zero else { return nil }
+        let m = NSEvent.mouseLocation
+        return CGPoint(x: m.x - panelFrame.minX - catOrigin.x, y: panelFrame.maxY - m.y - catOrigin.y)
+    }
+
+    func pruneHearts() { hearts.removeAll { Date().timeIntervalSince($0.born) > 1.8 } }
+}
+
+struct OverlayView: View {
+    @ObservedObject var model: CatModel
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: !model.visible)) { tl in
+            let now = tl.date
+            let t = now.timeIntervalSinceReferenceDate
+            let _ = debugLog(t)
+            let pose = model.brain.step(t: t, mode: model.mode, petTime: model.petTime, tailTime: model.tailTime,
+                                        pointer: model.pointer, mouse: model.mouseInCat())
+            let _ = (model.lastPose = pose)
+            let accent = Accent.of(model.mode)
+
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(Accent.card)
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+                    .frame(width: 324, height: 102)
+                    .offset(x: 20, y: 58)
+
+                Canvas { ctx, _ in drawCat(&ctx, pose, model.skin.look) }
+                    .frame(width: 140, height: 130)
+                    .offset(x: catOrigin.x, y: catOrigin.y)
+
+                badge(t: t).offset(x: 124, y: 20)
+
+                ForEach(model.hearts) { h in
+                    let age = now.timeIntervalSince(h.born)
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 12 + age * 4))
+                        .foregroundStyle(Accent.heart)
+                        .opacity(max(0, 1 - age / 1.5))
+                        .offset(x: h.x - 8 + CGFloat(sin(age * 7)) * 5, y: 30 - age * 34)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 7) {
+                        Circle().fill(accent)
+                            .frame(width: 7, height: 7)
+                            .shadow(color: accent.opacity(0.9), radius: 4)
+                            .opacity(model.mode == .done ? 1 : 0.55 + 0.45 * sin(t * 4))
+                        Text(model.session.label)
+                            .font(.system(size: 13.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Accent.text)
+                            .lineLimit(1)
+                        if model.others > 0 {
+                            Text("+\(model.others)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(Accent.text.opacity(0.75))
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Capsule().fill(Color.white.opacity(0.12)))
+                                .help("\(model.others) more Claude session\(model.others == 1 ? "" : "s") running")
+                        }
+                    }
+                    Text(status(now: now, pose: pose))
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(Accent.text.opacity(0.62))
+                        .lineLimit(2)
+                        .frame(width: 164, height: 30, alignment: .topLeading)
+                    HStack(spacing: 9) {
+                        progress(t: t, accent: accent)
+                        Text(elapsed(now: now))
+                            .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Accent.text.opacity(0.45))
+                    }
+                    .padding(.top, 2)
+                }
+                .frame(width: 166, alignment: .leading)
+                .offset(x: 172, y: 72)
+            }
+            .frame(width: panelSize.width, height: panelSize.height, alignment: .topLeading)
+        }
+    }
+
+    /// The second line: what Claude is doing, or the cat's own commentary.
+    func status(now: Date, pose: Pose) -> String {
+        let w = model.skin.words
+        func pick(_ list: [String], every seconds: Double) -> String {
+            list[Int(now.timeIntervalSinceReferenceDate / seconds) % list.count]
+        }
+        if pose.annoyed > 0.5 { return pick(w.annoyed, every: 2.2) }
+        if pose.purr > 0.35 { return pick(w.petting, every: 3) }
+        let s = model.session
+        switch model.mode {
+        case .attention:
+            return s.message ?? w.needsYou
+        case .done:
+            return w.done[Int(model.since.timeIntervalSince1970) % w.done.count]
+        case .working:
+            if let a = s.activity, let at = s.activityAt, now.timeIntervalSince(at) < 12 { return a }
+            if let p = s.prompt, let at = s.promptAt, now.timeIntervalSince(at) < 6 { return "“\(p)”" }
+            if pose.sleepy > 0.6 { return pick(w.sleepy, every: 5) }
+            return pick(w.working, every: 3.5)
+        }
+    }
+
+    func elapsed(now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(model.since)))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    @ViewBuilder func progress(t: Double, accent: Color) -> some View {
+        let w: CGFloat = 112
+        ZStack(alignment: .leading) {
+            Capsule().fill(Color.white.opacity(0.1))
+            switch model.mode {
+            case .working:
+                let p = CGFloat(fmod(t * 0.7, 1))
+                Capsule().fill(LinearGradient(colors: [accent.opacity(0), accent, accent.opacity(0)],
+                                              startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 40)
+                    .offset(x: p * (w + 40) - 40)
+            case .attention:
+                Capsule().fill(accent.opacity(0.45 + 0.4 * sin(t * 5)))
+            case .done:
+                Capsule().fill(accent)
+            }
+        }
+        .frame(width: w, height: 4)
+        .clipShape(Capsule())
+    }
+
+    @ViewBuilder func badge(t: Double) -> some View {
+        switch model.mode {
+        case .working: EmptyView()
+        case .attention: bubble("exclamationmark", Accent.of(.attention)).offset(y: -abs(sin(t * 5)) * 4)
+        case .done: bubble("checkmark", Accent.of(.done))
+        }
+    }
+
+    func bubble(_ symbol: String, _ color: Color) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 10, weight: .black))
+            .foregroundStyle(Accent.card)
+            .frame(width: 20, height: 20)
+            .background(Circle().fill(color))
+            .overlay(Circle().strokeBorder(Color(hex: 0x2B221B), lineWidth: 2))
+    }
+}
+
+// MARK: - Panel
+
+/// Root view: hosts SwiftUI and tracks the pointer for petting, even when the app isn't active.
+final class TrackingView: NSView {
+    let model: CatModel
+
+    init(model: CatModel) {
+        self.model = model
+        super.init(frame: CGRect(origin: .zero, size: panelSize))
+        let host = NSHostingView(rootView: OverlayView(model: model))
+        host.frame = bounds
+        host.autoresizingMask = [.width, .height]
+        addSubview(host)
+        addTrackingArea(NSTrackingArea(rect: .zero,
+                                       options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self))
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+    override var isFlipped: Bool { true }
+
+    override func mouseMoved(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        MainActor.assumeIsolated { model.pointer(at: p) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        MainActor.assumeIsolated { model.pointerLeft() }
+    }
+}
+
+@MainActor final class Overlay: NSObject, NSApplicationDelegate {
+    let model = CatModel()
+    var panel: NSPanel!
+    var idleSince = Date()
+    var skinStamp: Date?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        panel = NSPanel(contentRect: CGRect(origin: .zero, size: panelSize),
+                        styleMask: [.borderless, .nonactivatingPanel],
+                        backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.isMovableByWindowBackground = true
+        panel.acceptsMouseMovedEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.contentView = TrackingView(model: model)
+        skinStamp = modified(skinURL)
+
+        Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poll() }
+        }
+        poll()
+    }
+
+    func modified(_ url: URL) -> Date? {
+        (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    func poll() {
+        let now = Date()
+        model.pruneHearts()
+        if modified(skinURL) != skinStamp {
+            skinStamp = modified(skinURL)
+            model.skin = Skin.load()
+        }
+
+        let sessions = liveSessions()
+        func rank(_ m: Mode) -> Int { m == .attention ? 2 : m == .working ? 1 : 0 }
+        let primary = sessions.max { (rank($0.mode), $0.updated) < (rank($1.mode), $1.updated) }
+
+        guard let primary else {
+            if model.visible { hide() }
+            if now.timeIntervalSince(idleSince) > 30 * 60 { NSApp.terminate(nil) }
+            return
+        }
+        idleSince = now
+        let wasDone = model.mode == .done
+        if !model.visible || (wasDone && primary.mode != .done) { model.since = primary.started }
+        if model.mode != primary.mode { model.mode = primary.mode }
+        model.session = primary
+        model.others = sessions.filter { $0.mode != .done }.count - (primary.mode == .done ? 0 : 1)
+        if !model.visible { show() }
+    }
+
+    func show() {
+        model.visible = true
+        model.brain.reset()
+        let vf = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+        let target = CGRect(x: vf.maxX - panelSize.width - 4, y: vf.minY + 2,
+                            width: panelSize.width, height: panelSize.height)
+        model.panelFrame = target
+        panel.setFrame(target.offsetBy(dx: 0, dy: -18), display: false)
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.4
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1.15)
+            panel.animator().alphaValue = 1
+            panel.animator().setFrame(target, display: true)
+        }
+    }
+
+    func hide() {
+        model.visible = false
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.35
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.model.visible else { return }
+                self.panel.orderOut(nil)
+            }
+        })
+    }
+}
+
+let debugFile: FileHandle? = ProcessInfo.processInfo.environment["CLAUDECAT_DEBUG"].flatMap {
+    FileManager.default.createFile(atPath: $0, contents: nil)
+    return FileHandle(forWritingAtPath: $0)
+}
+func debugLog(_ t: Double) {
+    debugFile?.write("\(t)\n".data(using: .utf8)!)
+}

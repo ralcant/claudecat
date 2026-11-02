@@ -1,0 +1,739 @@
+<meta charset="utf-8">
+<title>claudecat</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column; a scaled 960×600 desktop stage is the hero, then controls, the animation gallery, and setup notes. */
+:root {
+  --bg: #F2F3F6;
+  --surface: #FFFFFF;
+  --fg: #1C1D22;
+  --muted: #5E6170;
+  --line: #DEE0E7;
+  --clay: #C9623C;
+  --clay-soft: #F7E2D8;
+  --tile: #1E1915;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131418; --surface: #1C1D23; --fg: #EEEEF2; --muted: #9A9DAB; --line: #2D2F38;
+    --clay: #EE8A63; --clay-soft: #3A251C; --tile: #0E0C0B; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131418; --surface: #1C1D23; --fg: #EEEEF2; --muted: #9A9DAB; --line: #2D2F38;
+  --clay: #EE8A63; --clay-soft: #3A251C; --tile: #0E0C0B; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 64px;
+}
+.wrap { max-width: 1000px; margin: 0 auto; display: grid; gap: 28px; }
+header { display: grid; gap: 6px; }
+h1 { font-family: var(--display); font-weight: 800; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+h1 span { color: var(--clay); }
+.lede { margin: 0; color: var(--muted); max-width: 64ch; font-size: 1.05rem; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 0 0 10px; text-wrap: balance; }
+
+/* ---------- desktop stage ---------- */
+.stage-box { position: relative; width: 100%; border-radius: 14px; overflow: hidden; box-shadow: 0 1px 0 var(--line), 0 18px 50px -20px rgba(0,0,0,.45); }
+.stage { position: absolute; top: 0; left: 0; width: 960px; height: 600px; transform-origin: 0 0;
+  background: radial-gradient(120% 90% at 85% 100%, #E9A07A 0%, #B86B5A 28%, #4E4A66 62%, #23263A 100%); font-family: var(--body); }
+.menubar { position: absolute; inset: 0 0 auto; height: 26px; background: rgba(20,18,26,.35); backdrop-filter: blur(20px);
+  display: flex; align-items: center; gap: 18px; padding: 0 14px; color: #fff; font: 600 12.5px/1 var(--body); }
+.menubar .dot { width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: .9; }
+.menubar .sp { flex: 1; }
+.term { position: absolute; left: 70px; top: 64px; width: 560px; height: 380px; border-radius: 12px; background: #17161B;
+  box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08); overflow: hidden; }
+.term .bar { height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #222128; color: #8C8A96; font: 500 12px var(--body); }
+.term .bar i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.term .bar .title { flex: 1; text-align: center; margin-right: 52px; }
+.term pre { margin: 0; padding: 16px 18px; font: 13px/1.65 var(--mono); color: #D9D6E0; white-space: pre-wrap; }
+.term .you { color: #fff; }
+.term .dim { color: #7E7B88; }
+.term .ok { color: #7CC88A; }
+.term .clay { color: #E9875F; }
+.term .ask { display: block; border: 1px solid #E9875F; border-radius: 6px; padding: 8px 12px; margin-top: 6px; }
+.term2 { left: 660px; top: 120px; width: 260px; height: 200px; }
+.caret { display: inline-block; width: 8px; height: 15px; background: #D9D6E0; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- the overlay (same geometry as the SwiftUI panel: 364×180) ---------- */
+.overlay { position: absolute; right: 4px; bottom: 2px; width: 364px; height: 180px;
+  opacity: 0; transform: translateY(18px); transition: opacity .35s ease, transform .4s cubic-bezier(.2,.9,.3,1.15); pointer-events: none; }
+.overlay.shown { opacity: 1; transform: none; pointer-events: auto; }
+.card { position: absolute; left: 20px; top: 58px; width: 324px; height: 102px; border-radius: 22px;
+  background: rgba(30,25,21,.94); box-shadow: 0 8px 32px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.08); }
+#cat { position: absolute; left: 18px; top: 26px; width: 140px; height: 130px; touch-action: none; cursor: grab; }
+.badge { position: absolute; left: 124px; top: 20px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #2B221B;
+  display: grid; place-items: center; font: 900 11px/1 var(--body); color: #1E1915; pointer-events: none; }
+.badge[data-k="attention"] { background: #F5B83D; animation: hop .63s ease-in-out infinite; }
+.badge[data-k="done"] { background: #7CC88A; }
+@keyframes hop { 50% { transform: translateY(-4px); } }
+.status { position: absolute; left: 172px; top: 72px; width: 166px; display: grid; gap: 3px; color: #FFF4EA; }
+.status .t { display: flex; align-items: center; gap: 7px; font: 700 13.5px/1.25 var(--body); min-width: 0; }
+.status .t > span:first-of-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status .t i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); animation: pulse 1.5s ease-in-out infinite; }
+.status .more { flex: none; font: 800 10px/1 var(--body); color: rgba(255,244,234,.75); background: rgba(255,255,255,.12); border-radius: 99px; padding: 3px 6px; }
+.overlay[data-mode="done"] .status .t i { animation: none; }
+@keyframes pulse { 50% { opacity: .4; } }
+.status .s { font: 600 11.5px/1.3 var(--body); color: rgba(255,244,234,.62); height: 30px; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.status .row { display: flex; align-items: center; gap: 9px; margin-top: 2px; }
+.bar4 { position: relative; width: 112px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
+.bar4::after { content: ""; position: absolute; inset: 0; border-radius: 2px; }
+.overlay[data-mode="working"] .bar4::after { width: 40px; background: linear-gradient(90deg, transparent, var(--acc), transparent); animation: slide 1.43s linear infinite; }
+.overlay[data-mode="attention"] .bar4::after { background: var(--acc); animation: pulse 1.25s ease-in-out infinite; }
+.overlay[data-mode="done"] .bar4::after { background: var(--acc); }
+@keyframes slide { from { transform: translateX(-40px); } to { transform: translateX(112px); } }
+.timer { font: 700 11px/1 var(--body); font-variant-numeric: tabular-nums; color: rgba(255,244,234,.45); }
+.heart { position: absolute; color: #FF7A90; font-size: 14px; pointer-events: none; animation: rise 1.5s ease-out forwards; }
+@keyframes rise { to { transform: translate(var(--dx), -42px) scale(1.5); opacity: 0; } }
+
+/* ---------- controls ---------- */
+.controls { display: grid; gap: 12px; }
+.ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ctrl-row > b { font: 800 .72rem var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); min-width: 64px; }
+.seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button { font: 700 14px var(--body); color: var(--muted); background: none; border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.seg button[aria-pressed="true"] { background: var(--clay-soft); color: var(--clay); }
+.seg button:focus-visible, .copy:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+.swatch { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(0,0,0,.35); }
+.hint { color: var(--muted); font-size: .95rem; }
+
+/* ---------- gallery ---------- */
+.gallery-head p { color: var(--muted); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.tile { display: grid; grid-template-rows: auto 1fr; background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; min-width: 0; }
+.tile canvas { display: block; width: 100%; height: auto; aspect-ratio: 140 / 130; max-width: 100%; background: var(--tile); }
+.tile .meta { padding: 10px 14px 14px; display: grid; gap: 4px; align-content: start; }
+.tile h3 { margin: 0; font: 800 1rem/1.25 var(--body); }
+.tile .when { font: 700 .72rem var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--clay); }
+.tile .parts { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--muted); }
+
+/* ---------- notes ---------- */
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
+.cols > section { min-width: 0; }
+.code { position: relative; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+.code pre { margin: 0; font: 13.5px/1.7 var(--mono); }
+.copy { position: absolute; top: 8px; right: 8px; font: 700 12px var(--body); color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+p { margin: 0 0 10px; max-width: 65ch; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+th, td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 700 .72rem var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+td code, p code { font: 12.5px var(--mono); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .overlay, .badge, .bar4::after, .status .t i, .caret { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>claude<span>cat</span></h1>
+    <p class="lede">A cat in the corner of your Mac that shows which Claude Code session is busy and what it's doing. It kneads, grooms, naps through long tasks, hunts your cursor, and leans into your hand when you pet it. Don't touch the tail.</p>
+  </header>
+
+  <div class="stage-box" id="box">
+    <div class="stage" id="stage">
+      <div class="menubar"><span class="dot"></span><span>Terminal</span><span style="opacity:.8">Shell</span><span style="opacity:.8">Edit</span><span style="opacity:.8">View</span><span class="sp"></span><span>Sat 5:41 PM</span></div>
+      <div class="term">
+        <div class="bar"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><span class="title">~/projects/api — claude</span></div>
+        <pre id="tty"></pre>
+      </div>
+      <div class="term term2" id="term2" hidden>
+        <div class="bar"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i><span class="title">website</span></div>
+        <pre><span class="you">&gt; tighten the hero copy</span>
+
+<span class="clay">✻</span> Searching for “hero”…</pre>
+      </div>
+      <div class="overlay" id="overlay" data-mode="working">
+        <div class="card"></div>
+        <canvas id="cat" width="280" height="260" aria-label="Animated cat. Move the pointer over its head to pet it."></canvas>
+        <div class="badge" id="badge" hidden></div>
+        <div class="status">
+          <div class="t"><i></i><span id="title">api</span><span class="more" id="more" hidden>+1</span></div>
+          <div class="s" id="sub"></div>
+          <div class="row"><div class="bar4"></div><span class="timer" id="timer">0:00</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl-row">
+      <b>State</b>
+      <div class="seg" role="group" aria-label="Cat state" id="states">
+        <button id="m-auto" aria-pressed="true">Auto demo</button>
+        <button id="m-working" aria-pressed="false">Working</button>
+        <button id="m-attention" aria-pressed="false">Needs you</button>
+        <button id="m-done" aria-pressed="false">Done</button>
+      </div>
+    </div>
+    <div class="ctrl-row">
+      <b>Do</b>
+      <div class="seg" role="group" aria-label="Trigger a behavior">
+        <button id="a-groom">Groom</button>
+        <button id="a-yawn">Yawn</button>
+        <button id="a-greet">Say hi</button>
+        <button id="a-nap">Doze off</button>
+      </div>
+      <span class="hint">Or stroke its head, or touch its tail.</span>
+    </div>
+    <div class="ctrl-row">
+      <b>Skin</b>
+      <div class="seg" role="group" aria-label="Skin" id="skins"></div>
+    </div>
+  </div>
+
+  <section>
+    <div class="gallery-head">
+      <h2>Every animation, and what it took to draw</h2>
+      <p>There are no image or sprite files. The cat is about 40 vector shapes drawn in code every frame from one pose of roughly 25 numbers (head offset, eyelid, pupil size, each ear's angle, paw lifts, tail curve). Each behavior just moves those numbers, and every number eases toward its target so nothing snaps. A skin only swaps the colors, so every animation works with every skin.</p>
+    </div>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <div class="cols">
+    <section>
+      <h2>Install</h2>
+      <div class="code"><button class="copy" id="copy">Copy</button><pre id="cmd">/plugin marketplace add ralcant/claudecat
+/plugin install claudecat@claudecat</pre></div>
+      <p style="margin-top:12px">Run these inside Claude Code. The plugin ships its own hooks and a prebuilt binary, so there's nothing to build and no settings to edit. Make a skin from a photo of your cat with <code>/claudecat:skin</code>.</p>
+    </section>
+    <section>
+      <h2>What the card shows</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>When</th><th>Card</th></tr></thead>
+        <tbody>
+          <tr><td>You send a prompt</td><td>Session name and your prompt</td></tr>
+          <tr><td>Claude uses a tool</td><td>“Editing rateLimit.ts”, “Run upload tests”</td></tr>
+          <tr><td>Claude needs your OK</td><td>Why, plus a “!” and wide eyes</td></tr>
+          <tr><td>Other sessions are busy</td><td>A “+2” next to the name</td></tr>
+          <tr><td>The last session finishes</td><td>A yawn, a ✓, then it slides away</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const SKINS = {
+  tabby: { name: 'Tabby', stripes: true, fur: '#A48C70', stripe: '#4E4034', cream: '#EAE0D0', paw: '#B8A387', ear: '#E3AA9B', nose: '#CC8270', iris: '#C9BE5E', ink: '#2B221B' },
+  ginger: { name: 'Ginger', stripes: true, fur: '#E9A46A', stripe: '#B8662F', cream: '#FBE7D2', paw: '#F1BC8C', ear: '#F2A9A0', nose: '#E58C86', iris: '#9CC36A', ink: '#3B2519' },
+  tuxedo: { name: 'Tuxedo', stripes: false, fur: '#2A2626', stripe: '#2A2626', cream: '#F4F1EC', paw: '#F4F1EC', ear: '#D99A92', nose: '#D9908A', iris: '#A9C95A', ink: '#0E0C0C' },
+  void: { name: 'Void', stripes: false, fur: '#26221F', stripe: '#26221F', cream: '#322D29', paw: '#2E2925', ear: '#6E4A47', nose: '#4A3A38', iris: '#E8B83A', ink: '#6B625B' },
+  grey: { name: 'Grey', stripes: false, fur: '#8E949C', stripe: '#8E949C', cream: '#C3C8CE', paw: '#A5AAB1', ear: '#C9A4A0', nose: '#9C8A8E', iris: '#8DC07A', ink: '#23262A' },
+};
+const WORDS = {
+  working: ['Kneading your tokens…', 'Making biscuits…', 'Batting at the stack trace…', 'Knocking bugs off the table…',
+    'Chasing a stray semicolon…', 'Grooming the diff…', 'Herding subprocesses…', 'Sitting on the keyboard… jk'],
+  done: ['Purrfect. Back to you.', "All yours. I'll be on the windowsill.", 'Done. Nap time?'],
+  petting: ['prrrrr… right there', 'more, please', '*slow blink*'],
+  annoyed: ['Hey! Not the tail.', 'Hsss. Paws off.', 'Rude.'],
+  sleepy: ['Resting my eyes…', 'Still here. Mostly.', "zzz… Claude's still on it"],
+};
+const ACC = { working: '#E07A52', attention: '#F5B83D', done: '#7CC88A' };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = (list, t, every) => list[Math.floor(t / every) % list.length];
+function darken(hex, k) {
+  const v = parseInt(hex.slice(1), 16), f = c => Math.round(c * (1 - k));
+  return `rgb(${f(v >> 16 & 255)},${f(v >> 8 & 255)},${f(v & 255)})`;
+}
+let look = SKINS.tabby;
+
+/* ---- behaviour: a port of CatBrain (Sources/Brain.swift) ---- */
+function makeBrain(idle = true) {
+  return {
+    idle,
+    pose: { headX: 0, headY: 0, tilt: 0, bodyX: 0, lookX: 0, lookY: 0, lid: 0, pupil: 1, earL: 0, earR: 0, paws: [0, 0],
+            groom: 0, tongue: 0, tailPhase: 0, tailAmp: 11, tailHook: 0, tailTuck: 0, tailPuff: 0, mouth: 0, breathe: 0,
+            purr: 0, sleepy: 0, annoyed: 0, happy: false, t: 0 },
+    lastT: null, action: null, nextAction: 0, nextBlink: 0, blinkUntil: 0, lastMode: null, kneadPhase: 0, knead: 0,
+    tailSpeed: 2, lastMouse: null, mouseMovedAt: -1e9, huntUntil: -1e9, fastFrames: 0, annoyedUntil: 0, modeChangedAt: 0, napFrom: null,
+    reset() { this.lastMode = null; this.action = null; },
+    start(kind, t, d) { this.action = { kind, start: t, end: t + d, sign: Math.random() < 0.5 ? -1 : 1, amount: rand(0.5, 1) }; },
+    step(t, mode, petTime, tailTime, pointer, mouse) {
+      const dt = Math.min(0.1, Math.max(0, t - (this.lastT ?? t))); this.lastT = t;
+      const p = this.pose, ease = (k, target, rate) => { p[k] += (target - p[k]) * (1 - Math.exp(-rate * dt)); };
+      if (mode !== this.lastMode) {
+        if (this.lastMode === null) { if (this.idle) this.start('greet', t, 2.4); this.nextBlink = t + 3; }
+        else if (mode === 'done') this.start('yawn', t, 1.7);
+        else this.action = null;
+        this.nextAction = t + 3; this.modeChangedAt = t; this.lastMode = mode;
+      }
+      if (t - tailTime < 0.25) { if (t >= this.annoyedUntil) this.action = null; this.annoyedUntil = Math.max(this.annoyedUntil, t + 2.2); }
+      const annoyed = t < this.annoyedUntil;
+      const petting = !annoyed && t - petTime < 0.35;
+
+      let watching = false, tx = 0, ty = 0;
+      if (mouse) {
+        if (this.lastMouse && dt > 0) {
+          const d = Math.hypot(mouse[0] - this.lastMouse[0], mouse[1] - this.lastMouse[1]);
+          if (d > 0.5) { this.mouseMovedAt = t; this.napFrom = null; }
+          // Only a cursor that keeps darting around close by counts as prey, and not right after a hunt.
+          this.fastFrames = d / dt > 1800 && Math.hypot(mouse[0] - 70, mouse[1] - 50) < 260 ? this.fastFrames + 1 : 0;
+          if (this.fastFrames >= 4 && t > this.huntUntil + 8 && !petting && !annoyed && p.sleepy < 0.2) this.huntUntil = t + 1.8;
+        }
+        this.lastMouse = mouse; tx = mouse[0] - 70; ty = mouse[1] - 50;
+        watching = t - this.mouseMovedAt < 2.5 && Math.hypot(tx, ty) < 900;
+      }
+      const hunting = t < this.huntUntil;
+      const awake = this.napFrom ?? Math.max(this.mouseMovedAt, petTime, tailTime, this.modeChangedAt);
+      const dozing = mode === 'working' && t - awake > 40;
+      ease('sleepy', dozing ? 1 : 0, dozing ? 0.25 : 6);
+      const sleepy = p.sleepy;
+
+      if (this.action && t > this.action.end) this.action = null;
+      if (this.idle && !this.action && t > this.nextAction && !petting && !annoyed && !hunting && sleepy < 0.4) {
+        const pool = ['look', 'look', 'look', 'slowBlink', 'earTwitch', 'earTwitch', 'earSwivel', 'tilt', 'tailFlick', 'yawn', 'groom'];
+        if (mode !== 'working') pool.push('paw', 'paw');
+        const kind = pool[Math.floor(Math.random() * pool.length)];
+        const d = { look: rand(1.2, 2.6), slowBlink: 1.3, earTwitch: 0.35, earSwivel: 1.8, tilt: rand(1.2, 2), paw: 0.8, yawn: 1.7, tailFlick: 1.4, groom: 3.4 }[kind];
+        this.start(kind, t, d); this.nextAction = t + d + rand(1.5, 4.5);
+      }
+      if (t > this.nextBlink) { this.blinkUntil = t + 0.13; this.nextBlink = t + rand(2.5, 6); }
+
+      let lookX = mode === 'working' ? 0.7 : 0, lookY = mode === 'working' ? 0.35 : 0;
+      let headX = 0, headY = 0, tilt = 0, bodyX = 0, lid = mode === 'done' ? 0.72 : 0, pupil = mode === 'attention' ? 1.9 : 1;
+      let earL = mode === 'attention' ? -5 : 0, earR = earL, mouth = 0;
+      let speed = mode === 'attention' ? 6.5 : 1.8, amp = mode === 'attention' ? 8 : 11;
+      let hook = 0, tuck = 0, puff = 0, groom = 0, tongue = 0, mouthDirect = null;
+      const paws = [0, 0]; let lidK = 8, earK = 8;
+
+      const a = this.action;
+      if (a) {
+        const q = (t - a.start) / (a.end - a.start), bell = Math.sin(q * Math.PI), hold = Math.min(1, q * 5, (1 - q) * 5);
+        switch (a.kind) {
+          case 'greet': hook = 1; lid = q > 0.35 && q < 0.6 ? 1 : 0; lidK = 5; earL = earR = -3; break;
+          case 'look': lookX = a.sign * a.amount; lookY = a.amount > 0.8 ? -0.5 : 0.2; headX = a.sign * 2.5; tilt = a.sign * 3; break;
+          case 'slowBlink': lid = q < 0.75 ? 1 : 0; lidK = 4; break;
+          case 'earTwitch': if (a.sign > 0) earR = 16 * bell; else earL = 16 * bell; earK = 40; break;
+          case 'earSwivel': if (a.sign > 0) earR = 24 * hold; else earL = 24 * hold; earK = 10; break;
+          case 'tilt': tilt = a.sign * 10 * a.amount; break;
+          case 'paw': paws[a.sign > 0 ? 1 : 0] = 6 * bell; break;
+          case 'yawn': mouth = Math.sin(Math.min(1, q * 1.15) * Math.PI); lid = 1; lidK = 10; headY = -3 * mouth; tilt = 0; earL = earR = 8 * mouth; break;
+          case 'tailFlick': amp = 17; speed = 4.5; break;
+          case 'groom': { const g = Math.min(1, q * 4, (1 - q) * 4); groom = g; if (g > 0.6) { lid = 1; tongue = 0.5 + 0.5 * Math.sin(t * 13); } headY = 2 * g; tilt = -6 * g; break; }
+        }
+      }
+      if (watching) { lookX = clamp(tx / 140, -1, 1); lookY = clamp(ty / 140, -1, 1); headX = lookX * 2.5; headY = lookY * 1.2; tilt = lookX * 4; }
+      if (hunting) { pupil = 3; earL = earR = -7; bodyX = Math.sin(t * 6) * 1.4; mouthDirect = 0.1 + 0.08 * Math.sin(t * 11); speed = 5; amp = 5; }
+      if (petting) {
+        const lean = pointer ? clamp((pointer[0] - 70) / 26, -1, 1) : 0;
+        headX = lean * 5; headY = -2.5; tilt = lean * 13; lookX = lookY = 0; lid = 1; lidK = 6; earL = earR = 10; speed = 1.1; amp = 15; mouth = 0; groom = 0;
+      }
+      if (annoyed) {
+        earL = earR = 34; earK = 18; lid = 0.45; lidK = 14; pupil = 0.55; lookX = 1; lookY = 0.4; headX = 3; tilt = -4;
+        mouth = 0.32; tuck = 1; puff = 1; speed = 7; amp = 4; groom = 0; hook = 0;
+      }
+      if (sleepy > 0.01) {
+        lid = Math.max(lid, 0.88 * sleepy); headY += 3 * sleepy; tilt += 4 * sleepy * Math.sin(t * 0.4);
+        earL += 6 * sleepy; earR += 6 * sleepy; amp *= 1 - 0.6 * sleepy;
+      }
+      const busy = a && ['yawn', 'groom', 'greet'].includes(a.kind);
+      const kneading = mode === 'working' && !petting && !annoyed && !hunting && !busy;
+      this.knead += ((kneading ? 1 - 0.8 * sleepy : 0) - this.knead) * (1 - Math.exp(-3 * dt));
+      this.kneadPhase += dt * (5 - 2.5 * sleepy);
+      for (let i = 0; i < 2; i++) { const s = Math.max(0, Math.sin(this.kneadPhase + i * Math.PI)); paws[i] = Math.max(paws[i], this.knead * 4.5 * s * s); }
+      if (groom > 0) paws[1] = 0;
+      if (t < this.blinkUntil && lid < 0.9 && !annoyed) { lid = 1; lidK = 40; }
+
+      ease('headX', headX, 6); ease('headY', headY, 6); ease('tilt', tilt, 6); ease('bodyX', bodyX, 20);
+      ease('lookX', lookX, 10); ease('lookY', lookY, 10); ease('lid', lid, lidK); ease('pupil', pupil, 5);
+      ease('earL', earL, earK); ease('earR', earR, earK); ease('groom', groom, 6);
+      for (let i = 0; i < 2; i++) p.paws[i] += (paws[i] - p.paws[i]) * (1 - Math.exp(-18 * dt));
+      p.tongue = tongue;
+      if (mouthDirect !== null) p.mouth = mouthDirect; else ease('mouth', mouth, 9);
+      ease('tailAmp', amp, 3);
+      this.tailSpeed += (speed - this.tailSpeed) * (1 - Math.exp(-3 * dt));
+      p.tailPhase += dt * this.tailSpeed;
+      ease('tailHook', hook, 3); ease('tailTuck', tuck, annoyed ? 14 : 2.5); ease('tailPuff', puff, annoyed ? 12 : 1.5);
+      ease('annoyed', annoyed ? 1 : 0, annoyed ? 12 : 3); ease('purr', petting ? 1 : 0, petting ? 4 : 1.2);
+      p.breathe = Math.sin(t * (petting ? 1.5 : 2 - sleepy * 0.8)) * (petting ? 1.8 : 1.2 + sleepy * 0.6);
+      p.happy = p.purr > 0.3; p.t = t;
+      return p;
+    },
+  };
+}
+
+/* ---- drawing: a port of drawCat() (Sources/Draw.swift) ---- */
+function ell(c, x, y, rx, ry) { c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); }
+function line(c, pts, color, w, ctrl) {
+  c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+  if (ctrl) c.quadraticCurveTo(ctrl[0], ctrl[1], pts[1][0], pts[1][1]); else pts.slice(1).forEach(q => c.lineTo(q[0], q[1]));
+  c.strokeStyle = color; c.lineWidth = w; c.stroke();
+}
+const lerp = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+// The tail as one Bézier from (98, 108); shared by drawing and the "is the cursor on the tail" test.
+function tailCurve(p) {
+  const sw = Math.sin(p.tailPhase) * p.tailAmp, lift = 0.25 * sw * sw / Math.max(p.tailAmp, 1);
+  const up = [[134, 114], [138 + sw, 86], [124 + sw * 0.35, 68 + lift]];
+  const hooked = [[136, 112], [154 + sw * 0.5, 40], [110 + sw * 0.3, 50]];
+  const tucked = [[132, 126], [92, 128], [52 + sw * 0.4, 122]];
+  const [c1, c2, tip] = [0, 1, 2].map(i => lerp(lerp(up[i], hooked[i], p.tailHook), tucked[i], p.tailTuck));
+  return [c1, c2, tip, 11 + 6 * p.tailPuff];
+}
+function touchesTail(pt, p) {
+  const [c1, c2, tip, w] = tailCurve(p), x = pt[0] - p.bodyX;
+  for (let i = 4; i <= 24; i++) {
+    const t = i / 24, u = 1 - t;
+    const bx = u*u*u * 98 + 3*u*u*t * c1[0] + 3*u*t*t * c2[0] + t*t*t * tip[0];
+    const by = u*u*u * 108 + 3*u*u*t * c1[1] + 3*u*t*t * c2[1] + t*t*t * tip[1];
+    if (Math.hypot(x - bx, pt[1] - by) < w / 2 + 3) return true;
+  }
+  return false;
+}
+function drawCat(c, p, L) {
+  const stripe = (pts, w, ctrl) => { if (L.stripes) line(c, pts, L.stripe, w ?? 2.3, ctrl); };
+  const blush = '#F0A0A0';
+  c.save(); c.translate(p.bodyX, 0);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+
+  const [c1, c2, tip, tw] = tailCurve(p);
+  const drawTail = () => {
+    c.beginPath(); c.moveTo(98, 108); c.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], tip[0], tip[1]);
+    c.strokeStyle = L.ink; c.lineWidth = tw + 4.6; c.stroke(); c.strokeStyle = L.fur; c.lineWidth = tw; c.stroke();
+    if (L.stripes) { c.save(); c.lineCap = 'butt'; c.setLineDash([4, 6]); c.lineDashOffset = -14; c.strokeStyle = L.stripe; c.stroke(); c.restore(); }
+    ell(c, tip[0], tip[1], tw / 2, tw / 2); c.fillStyle = L.stripes ? L.stripe : L.fur; c.fill();
+  };
+  if (p.tailTuck < 0.5) drawTail();
+
+  const top = 62 - p.breathe;
+  const body = new Path2D();
+  body.moveTo(30, 116); body.bezierCurveTo(25, 82, 44, top, 70, top); body.bezierCurveTo(96, top, 115, 82, 110, 116); body.closePath();
+  c.fillStyle = L.fur; c.fill(body);
+  c.save(); c.clip(body);
+  for (const y of [80, 91, 102]) for (const m of [-1, 1]) stripe([[70 + m * 44, y - 2], [70 + m * 27, y + 4]], 3.2, [70 + m * 34, y - 3]);
+  ell(c, 70, 94, 15, 20); c.fillStyle = L.cream; c.fill();
+  c.restore();
+  c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke(body);
+
+  const drawPaw = (x, y) => {
+    ell(c, x, y, 9.5, 5.5); c.fillStyle = L.paw; c.fill();
+    stripe([[x - 6, y - 2], [x + 6, y - 2]], 1.8, [x, y - 4]);
+    ell(c, x, y, 9.5, 5.5); c.strokeStyle = L.ink; c.lineWidth = 2.1; c.stroke();
+    for (const dx of [-3, 3]) line(c, [[x + dx, y + 4], [x + dx, y + 1]], L.ink, 1.3);
+  };
+  const rp = lerp([83, 113.5 - p.paws[1]], [77, 74], p.groom);
+  const groomLeg = () => {
+    c.beginPath(); c.moveTo(86, 104); c.quadraticCurveTo(92, 88, rp[0], rp[1]);
+    c.strokeStyle = L.ink; c.lineWidth = 13.6; c.stroke(); c.strokeStyle = L.fur; c.lineWidth = 9; c.stroke();
+    drawPaw(rp[0], rp[1]);
+  };
+  drawPaw(57, 113.5 - p.paws[0]);
+  if (p.groom < 0.05) drawPaw(rp[0], rp[1]); else if (p.groom < 0.4) groomLeg();
+  if (p.tailTuck >= 0.5) drawTail();
+
+  c.save();
+  c.translate(70 + p.headX, 50 + p.headY - p.breathe * 0.5); c.rotate(p.tilt * Math.PI / 180);
+  for (const m of [-1, 1]) {
+    c.save(); c.translate(m * 20, -21); c.rotate((m < 0 ? -p.earL : p.earR) * Math.PI / 180);
+    c.beginPath(); c.moveTo(m * 16, 12); c.lineTo(m * 10, -18); c.quadraticCurveTo(m * 8, -24, m * 4.5, -19); c.lineTo(m * -14, 0); c.closePath();
+    c.fillStyle = L.fur; c.fill(); c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke();
+    c.beginPath(); c.moveTo(m * 11, 6); c.lineTo(m * 8.5, -12); c.lineTo(m * -6, 0); c.closePath(); c.fillStyle = L.ear; c.fill();
+    c.globalAlpha = 0.85;
+    for (let k = 0; k < 3; k++) line(c, [[m * (3 + k * 2.5), 4], [m * (5 + k * 2), -4 - k * 1.5]], L.cream, 1);
+    c.globalAlpha = 1;
+    c.restore();
+  }
+  const face = new Path2D(); face.ellipse(0, 1, 37, 29, 0, 0, Math.PI * 2);
+  c.fillStyle = L.fur; c.fill(face);
+  c.save(); c.clip(face);
+  stripe([[-10, -11], [-7, -21], [0, -13], [7, -21], [10, -11]]);
+  for (const [x0, x1] of [[-4.5, -3.5], [0, 0], [4.5, 3.5]]) stripe([[x0, -30], [x1, -21]], 2.6);
+  for (const m of [-1, 1]) { stripe([[m * 22, 3], [m * 38, -2]], 2.2, [m * 30, 3]); stripe([[m * 24, 9], [m * 38, 7]], 2.2, [m * 31, 10]); }
+  for (const m of [-1, 1]) {
+    ell(c, m * 5.5, 13, 7.5, 5.5); c.fillStyle = L.cream; c.fill();
+    c.globalAlpha = 0.55; ell(c, m * 14, 1, 8.5, 7.5); c.fill(); c.globalAlpha = 1;
+  }
+  ell(c, 0, 19, 5.5, 4); c.fillStyle = L.cream; c.fill();
+  c.restore();
+  c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke(face);
+
+  c.globalAlpha = 0.12 + 0.4 * p.purr;
+  for (const m of [-1, 1]) { ell(c, m * 24, 13.5, 6, 3.5); c.fillStyle = blush; c.fill(); }
+  c.globalAlpha = 1;
+
+  for (const m of [-1, 1]) {
+    const cx = m * 14, ry = 5.6 + Math.max(0, p.pupil - 1) * 0.9;
+    if (p.lid > 0.93) {
+      c.beginPath();
+      if (p.happy) { c.moveTo(cx - 5.5, 2.5); c.quadraticCurveTo(cx, -4.5, cx + 5.5, 2.5); }
+      else { c.moveTo(cx - 5.5, 0); c.quadraticCurveTo(cx, 4.5, cx + 5.5, 0); }
+      c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke();
+      continue;
+    }
+    const eye = new Path2D(); eye.ellipse(cx, 0, 6.4, ry, 0, 0, Math.PI * 2);
+    c.save(); c.clip(eye);
+    c.fillStyle = darken(L.iris, 0.3); c.fillRect(cx - 9, -ry - 2, 18, ry * 2 + 4);
+    ell(c, cx + p.lookX * 1.6, p.lookY * 1.2, 5.6, 5.2); c.fillStyle = L.iris; c.fill();
+    const pw = 1.5 * p.pupil, ph = 4.6 + Math.max(0, p.pupil - 1) * 0.6, px = cx + p.lookX * 2.6, py = p.lookY * 1.8;
+    ell(c, px, py, pw, ph); c.fillStyle = '#17120E'; c.fill();
+    ell(c, px - 2.1, py - 2.3, 1.3, 1.3); c.fillStyle = '#fff'; c.fill();
+    if (p.lid > 0.02) {
+      const lidY = -ry + ry * 2 * p.lid, slant = 3.2 * p.annoyed;
+      const inner = [cx - m * 8, lidY + slant], outer = [cx + m * 8, lidY - slant * 0.6];
+      const br = m < 0 ? inner : outer, bl = m < 0 ? outer : inner;
+      c.beginPath(); c.moveTo(cx - 8, -ry - 3); c.lineTo(cx + 8, -ry - 3); c.lineTo(br[0], br[1]); c.lineTo(bl[0], bl[1]); c.closePath();
+      c.fillStyle = L.fur; c.fill();
+      line(c, [inner, outer], L.ink, 3);
+    }
+    c.restore();
+    c.strokeStyle = L.ink; c.lineWidth = 1.8; c.stroke(eye);
+  }
+
+  c.beginPath(); c.moveTo(-4, 7); c.lineTo(4, 7); c.quadraticCurveTo(4.5, 8.5, 0.8, 11.4); c.quadraticCurveTo(0, 12, -0.8, 11.4);
+  c.quadraticCurveTo(-4.5, 8.5, -4, 7); c.closePath();
+  c.fillStyle = L.nose; c.fill(); c.strokeStyle = L.ink; c.lineWidth = 1.3; c.stroke();
+  if (p.mouth > 0.08) {
+    const w = 3 + 2.2 * p.mouth, h = 1 + 5.5 * p.mouth;
+    ell(c, 0, 13 + h / 2, w, h / 2); c.fillStyle = '#5C2A28'; c.fill();
+    ell(c, 0, 13 + h * 0.775, w * 0.6, h * 0.225); c.fillStyle = blush; c.fill();
+    if (p.annoyed > 0.3) for (const m of [-1, 1]) {
+      c.beginPath(); c.moveTo(m * (w - 2.2), 13.4); c.lineTo(m * (w - 1.2), 16); c.lineTo(m * (w - 0.2), 13.4); c.closePath(); c.fillStyle = '#fff'; c.fill();
+    }
+    ell(c, 0, 13 + h / 2, w, h / 2); c.strokeStyle = L.ink; c.lineWidth = 1.5; c.stroke();
+  } else {
+    c.beginPath(); c.moveTo(0, 11.5); c.lineTo(0, 13.5);
+    c.moveTo(-5.5, 14); c.quadraticCurveTo(-2.8, 17.5, 0, 13.5); c.quadraticCurveTo(2.8, 17.5, 5.5, 14);
+    c.strokeStyle = L.ink; c.lineWidth = 1.5; c.stroke();
+    if (p.tongue > 0.05) {
+      const th = 1.5 + 2.5 * p.tongue;
+      ell(c, 0, 15 + th / 2, 2.4, th / 2); c.fillStyle = blush; c.fill(); c.strokeStyle = L.ink; c.lineWidth = 0.9; c.stroke();
+    }
+  }
+  const droop = p.mouth * 3 + p.purr * 1.5 - p.annoyed * 3;
+  for (const m of [-1, 1]) for (const [y0, y1] of [[10, 5], [13.5, 14], [16.5, 21]])
+    line(c, [[m * 13, y0], [m * 46, y1 + droop]], 'rgba(255,255,255,.75)', 1);
+  c.restore();
+
+  if (p.groom >= 0.4) groomLeg();
+  c.restore();
+
+  if (p.sleepy > 0.55) for (let i = 0; i < 2; i++) {
+    const ph = (p.t * 0.45 + i * 0.5) % 1;
+    c.globalAlpha = Math.sin(ph * Math.PI) * (p.sleepy - 0.55) / 0.45 * 0.85;
+    c.fillStyle = '#fff'; c.font = `800 ${9 + ph * 6}px Nunito, ui-rounded, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('z', 104 + ph * 14, 30 - ph * 22);
+    c.globalAlpha = 1;
+  }
+}
+
+/* ---- stage scaling ---- */
+const box = document.getElementById('box'), stage = document.getElementById('stage');
+function fit() { const s = box.clientWidth / 960; stage.style.transform = `scale(${s})`; box.style.height = 600 * s + 'px'; }
+new ResizeObserver(fit).observe(box); fit();
+
+/* ---- sessions and state ---- */
+const $ = id => document.getElementById(id);
+const brain = makeBrain(true);
+const overlay = $('overlay'), canvas = $('cat'), ctx = canvas.getContext('2d');
+let mode = 'working', visible = false, since = performance.now(), auto = true, autoStart = performance.now();
+let session = { label: 'api', prompt: 'add rate limiting to the upload endpoint', promptAt: 0, activity: null, activityAt: 0, message: null };
+let others = 0;
+
+const LINES = [
+  '<span class="you">&gt; add rate limiting to the upload endpoint</span>', '',
+  '<span class="dim">⏺</span> Read(src/routes/upload.ts)',
+  '<span class="dim">⏺</span> Update(src/middleware/rateLimit.ts)', '  <span class="dim">⎿  Added 24 lines</span>',
+];
+const TTY = {
+  hidden: '<span class="you">&gt; </span><span class="caret"></span>',
+  working: n => LINES.slice(0, n).join('\n') + '\n\n<span class="clay" id="spin">✻</span> <span class="dim">(esc to interrupt)</span>',
+  attention: LINES.join('\n') + '\n\n<span class="ask"><b>Bash command</b>\n  npm test -- upload\n\nDo you want to proceed?\n<span class="clay">❯ 1. Yes</span>\n  2. No</span>',
+  done: LINES.slice(0, 4).join('\n') + '\n<span class="dim">⏺</span> Bash(npm test -- upload)\n  <span class="dim">⎿</span>  <span class="ok">42 passing</span>\n\n<span class="ok">⏺</span> Uploads are now limited to 30 per minute per user.\n\n<span class="you">&gt; </span><span class="caret"></span>',
+};
+
+function render(ttyKey, n) {
+  overlay.classList.toggle('shown', visible);
+  overlay.dataset.mode = mode;
+  overlay.style.setProperty('--acc', ACC[mode]);
+  $('title').textContent = session.label;
+  $('more').hidden = others === 0; $('more').textContent = '+' + others;
+  const b = $('badge'); b.hidden = mode === 'working'; b.dataset.k = mode; b.textContent = mode === 'attention' ? '!' : '✓';
+  $('term2').hidden = others === 0;
+  const key = ttyKey + n + visible;
+  if ($('tty').dataset.k !== key) {
+    $('tty').innerHTML = !visible ? TTY.hidden : ttyKey === 'working' ? TTY.working(n) : TTY[ttyKey];
+    $('tty').dataset.k = key;
+  }
+}
+function setMode(next, show) {
+  const now = performance.now();
+  if (show && !visible) { since = now; brain.reset(); }
+  if (mode === 'done' && next !== 'done') since = now;
+  mode = next; visible = show;
+}
+
+// Auto demo, mirroring `claudecat demo`.
+const SCRIPT = [
+  [0, s => { setMode('working', true); others = 0; Object.assign(session, { activity: null, message: null, promptAt: s }); }, 'working', 1],
+  [4, s => Object.assign(session, { activity: 'Reading upload.ts', activityAt: s }), 'working', 3],
+  [7, s => Object.assign(session, { activity: 'Editing rateLimit.ts', activityAt: s }), 'working', 5],
+  [10, () => { others = 1; }, 'working', 5],
+  [13, () => { setMode('attention', true); session.message = 'Claude needs your permission to use Bash'; }, 'attention', 0],
+  [17, s => { setMode('working', true); Object.assign(session, { message: null, activity: 'Run upload tests', activityAt: s }); }, 'working', 5],
+  [20, () => { others = 0; setMode('done', true); }, 'done', 0],
+  [22.6, () => setMode('done', false), 'done', 0],
+];
+let scriptIdx = -1;
+function autoTick(now) {
+  const el = (now - autoStart) / 1000;
+  if (el >= 25) { autoStart = now; scriptIdx = -1; return; }
+  while (scriptIdx + 1 < SCRIPT.length && el >= SCRIPT[scriptIdx + 1][0]) {
+    scriptIdx++; const [, fn, key, n] = SCRIPT[scriptIdx]; fn(now / 1000); render(key, n);
+  }
+}
+for (const k of ['auto', 'working', 'attention', 'done']) {
+  $('m-' + k).addEventListener('click', () => {
+    document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', b.id === 'm-' + k));
+    auto = k === 'auto'; scriptIdx = -1; autoStart = performance.now();
+    if (!auto) {
+      setMode(k, true); others = 0;
+      if (k === 'working') Object.assign(session, { activity: 'Editing rateLimit.ts', activityAt: 1e12, message: null });
+      if (k === 'attention') session.message = 'Claude needs your permission to use Bash';
+      render(k, 5);
+    }
+  });
+}
+for (const [id, kind, d] of [['a-groom', 'groom', 3.4], ['a-yawn', 'yawn', 1.7], ['a-greet', 'greet', 2.4]]) {
+  $(id).addEventListener('click', () => brain.start(kind, performance.now() / 1000, d));
+}
+$('a-nap').addEventListener('click', () => {
+  if (mode !== 'working' || !visible) $('m-working').click();
+  brain.napFrom = performance.now() / 1000 - 60; brain.action = null;
+});
+for (const [key, s] of Object.entries(SKINS)) {
+  const btn = document.createElement('button');
+  btn.id = 'skin-' + key; btn.setAttribute('aria-pressed', key === 'tabby');
+  btn.innerHTML = `<span class="swatch" style="background:${s.fur}"></span>${s.name}`;
+  btn.addEventListener('click', () => {
+    look = s; document.querySelectorAll('#skins button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+  });
+  $('skins').appendChild(btn);
+}
+
+/* ---- petting, tail, cursor ---- */
+let lastPt = null, strokeLen = 0, hearted = 0, lastMove = 0, petTime = -1e9, tailTime = -1e9, petPoint = null, mouseCat = null;
+function toCat(e) { const r = canvas.getBoundingClientRect(), k = 140 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; }
+document.addEventListener('pointermove', e => { mouseCat = toCat(e); });
+canvas.addEventListener('pointermove', e => {
+  const p = toCat(e), now = performance.now() / 1000;
+  if (touchesTail(p, brain.pose)) { tailTime = now; lastPt = null; return; }
+  // Head and body only; a stroke counts once the cursor has really moved across the cat.
+  if (!(p[0] > 26 && p[0] < 112 && p[1] > -4 && p[1] < 122)) { lastPt = null; strokeLen = 0; return; }
+  if (lastPt) {
+    const d = Math.hypot(p[0] - lastPt[0], p[1] - lastPt[1]);
+    if (now - lastMove > 0.6) strokeLen = 0;
+    if (d > 1) { strokeLen += d; lastMove = now; }
+    if (strokeLen > 18) {
+      petTime = now; petPoint = p; hearted += d;
+      if (hearted > 110) {
+        hearted = 0;
+        const h = document.createElement('span');
+        h.className = 'heart'; h.textContent = '♥';
+        h.style.left = 18 + p[0] - 7 + 'px'; h.style.top = 26 + p[1] - 30 + 'px';
+        h.style.setProperty('--dx', (Math.random() * 16 - 8) + 'px');
+        h.addEventListener('animationend', () => h.remove());
+        overlay.appendChild(h);
+      }
+    }
+  }
+  lastPt = p;
+});
+canvas.addEventListener('pointerleave', () => { lastPt = null; strokeLen = 0; });
+
+$('copy').addEventListener('click', () => {
+  navigator.clipboard.writeText($('cmd').textContent).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1400); })
+    .catch(() => { const s = getSelection(), r = document.createRange(); r.selectNodeContents($('cmd')); s.removeAllRanges(); s.addRange(r); });
+});
+
+/* ---- gallery: each tile runs its own brain locked into one behaviour ---- */
+const GALLERY = [
+  { name: 'Kneading', when: 'While Claude works', parts: 'Both front paws lift and press in turn. Just a vertical offset on the two paw ovals, on a sin² curve so each press settles.' },
+  { name: 'Hello', when: 'Each time the cat appears', action: ['greet', 2.4], parts: 'The tail’s curve control points move into a question-mark hook, plus one slow blink.' },
+  { name: 'Looking around', when: 'Idle, every few seconds', action: ['look', 2.2], parts: 'Iris and pupil shift inside a clipped eye shape; the head moves and tilts a few degrees.' },
+  { name: 'Slow blink', when: 'Idle (the cat “I love you”)', action: ['slowBlink', 1.3], parts: 'An eyelid in the fur color slides down over each eye and lifts again.' },
+  { name: 'Ear twitch & swivel', when: 'Idle', action: ['earSwivel', 1.8], alt: ['earTwitch', 0.35], parts: 'Each ear is its own shape that rotates around its base.' },
+  { name: 'Head tilt', when: 'Idle', action: ['tilt', 1.6], parts: 'The whole head group rotates around its center.' },
+  { name: 'Tail flick', when: 'Idle', action: ['tailFlick', 1.4], parts: 'The tail is one curve; its swing speed and width are two numbers.' },
+  { name: 'Yawn', when: 'Idle, and when a turn finishes', action: ['yawn', 1.7], parts: 'Mouth becomes a dark oval with a pink tongue; eyes shut, ears turn out, chin lifts.' },
+  { name: 'Grooming', when: 'Idle', action: ['groom', 3.4], parts: 'The only extra part: a raised front leg (one curved stroke plus the paw shape) and a pulsing tongue oval.' },
+  { name: 'Petting', when: 'Stroke the head', pet: true, parts: 'Head leans toward the hand and tilts into it, eyes turn to ^ ^, cheeks blush, tail sways slow and wide.' },
+  { name: 'Tail touched', when: 'Cursor on the tail', tail: true, parts: 'Ears flatten, eyelids slant into a glare, two tiny fangs, tail puffs (thicker stroke) and wraps in front of the paws.' },
+  { name: 'Hunting', when: 'Cursor keeps darting close by', hunt: true, parts: 'Pupils widen almost round, ears forward, a slow butt wiggle and a gentle chatter of the jaw.' },
+  { name: 'Following the cursor', when: 'Cursor moving anywhere on screen', follow: true, parts: 'Eyes and head turn toward the cursor for a couple of seconds after it moves.' },
+  { name: 'Dozing', when: 'Long task, nobody around for 40 s', nap: true, parts: 'Eyelids droop, the head nods slowly, breathing slows, kneading fades, z’s drift up.' },
+  { name: 'Needs you', when: 'Claude asks permission', mode: 'attention', parts: 'Bigger eyes and pupils, ears up, a fast tail flick. The “!” badge is part of the card.' },
+  { name: 'Done', when: 'The turn finishes', mode: 'done', replay: 5, parts: 'A yawn, then half-closed content eyes. The ✓ badge is part of the card.' },
+];
+const tiles = GALLERY.map((g, i) => {
+  const el = document.createElement('article');
+  el.className = 'tile';
+  el.innerHTML = `<canvas width="280" height="260" aria-label="${g.name} animation"></canvas>
+    <div class="meta"><h3>${g.name}</h3><span class="when">${g.when}</span><p class="parts">${g.parts}</p></div>`;
+  $('gallery').appendChild(el);
+  return { g, c: el.querySelector('canvas').getContext('2d'), b: makeBrain(false), next: 0, flip: false, onScreen: true, el };
+});
+const io = new IntersectionObserver(es => es.forEach(e => { const t = tiles.find(x => x.el === e.target); if (t) t.onScreen = e.isIntersecting; }));
+tiles.forEach(t => io.observe(t.el));
+function stepTile(tile, t) {
+  const { g, b } = tile;
+  const tileMode = g.mode ?? 'working';
+  if (g.action && !b.action && t > tile.next) {
+    const [kind, d] = g.alt && (tile.flip = !tile.flip) ? g.alt : g.action;
+    b.start(kind, t, d); tile.next = t + d + 0.9;
+  }
+  if (g.replay && t > tile.next) { b.lastMode = 'working'; tile.next = t + g.replay; }
+  if (g.nap) b.napFrom = t - 60;
+  if (g.hunt) b.huntUntil = t + 1;
+  let pet = -1e9, tail = -1e9, pointer = null, mouse = null;
+  if (g.pet) { pet = t; pointer = [70 + 24 * Math.sin(t * 1.4), 30]; }
+  if (g.tail) tail = t % 4.5 < 0.5 ? t : -1e9;
+  if (g.hunt) mouse = [70 + 70 * Math.cos(t * 2.2), 20 + 40 * Math.sin(t * 3.1)];
+  if (g.follow) mouse = [70 + 260 * Math.cos(t * 0.7), 50 + 160 * Math.sin(t * 0.9)];
+  const pose = b.step(t, tileMode, pet, tail, pointer, mouse);
+  tile.c.setTransform(2, 0, 0, 2, 0, 0); tile.c.clearRect(0, 0, 140, 130);
+  drawCat(tile.c, pose, look);
+}
+
+/* ---- frame loop ---- */
+const SPIN = '·✢✳✶✻✽';
+function status(t, p) {
+  if (p.annoyed > 0.5) return pick(WORDS.annoyed, t, 2.2);
+  if (p.purr > 0.35) return pick(WORDS.petting, t, 3);
+  if (mode === 'attention') return session.message ?? 'Waiting for your OK…';
+  if (mode === 'done') return WORDS.done[Math.floor(since / 1000) % WORDS.done.length];
+  if (session.activity && t - session.activityAt < 12) return session.activity;
+  if (session.prompt && t - session.promptAt < 6) return `“${session.prompt}”`;
+  if (p.sleepy > 0.6) return pick(WORDS.sleepy, t, 5);
+  return pick(WORDS.working, t, 3.5);
+}
+render('working', 1);
+let galleryDrawn = false;
+function frame(now) {
+  if (auto) autoTick(now);
+  const t = now / 1000;
+  const pose = brain.step(reduced ? 0 : t, mode, reduced ? -1e9 : petTime, reduced ? -1e9 : tailTime, petPoint, mouseCat);
+  ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, 140, 130);
+  drawCat(ctx, pose, look);
+  if (!reduced || !galleryDrawn) { for (const tile of tiles) if (tile.onScreen || !galleryDrawn) stepTile(tile, reduced ? 2 : t); galleryDrawn = true; }
+  const secs = Math.max(0, Math.floor((now - since) / 1000));
+  $('timer').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const text = status(t, pose);
+  if ($('sub').textContent !== text) $('sub').textContent = text;
+  const sp = document.getElementById('spin');
+  if (sp) sp.textContent = SPIN[Math.floor(now / 120) % SPIN.length] + ' ' + (session.activity && t - session.activityAt < 12 ? session.activity : pick(WORDS.working, t, 3.5));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
