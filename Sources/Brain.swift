@@ -72,7 +72,10 @@ final class CatBrain {
         action = (kind, t, t + duration, Bool.random() ? 1 : -1, .random(in: 0.5...1))
     }
 
-    func step(t: Double, mode: Mode, petTime: Double, tailTime: Double, pointer: CGPoint?, mouse: CGPoint?) -> Pose {
+    /// `tailWarning` (0…1) is how long the cursor has rested on the tail so far; at 1 the caller
+    /// reports a touch through `tailTime`.
+    func step(t: Double, mode: Mode, petTime: Double, tailTime: Double, pointer: CGPoint?, mouse: CGPoint?,
+              tailWarning: CGFloat = 0) -> Pose {
         let dt = min(0.1, max(0, t - (lastT ?? t)))
         lastT = t
         func ease(_ v: inout CGFloat, _ target: CGFloat, _ k: Double) {
@@ -227,6 +230,13 @@ final class CatBrain {
             tuck = 1; puff = 1                                     // whip the tail away, puffed up
             speed = 7; amp = 4
             groom = 0; hook = 0
+        }
+
+        // A hand resting on the tail: the tip twitches faster and the ears start turning back.
+        if tailWarning > 0, !annoyed {
+            speed = max(speed, 3 + 6 * tailWarning); amp = max(4, amp * (1 - 0.4 * tailWarning))
+            earL = max(earL, 14 * tailWarning); earR = max(earR, 14 * tailWarning); earK = 10
+            look = CGPoint(x: 1, y: 0.4 * tailWarning)
         }
 
         if sleepy > 0.01 {

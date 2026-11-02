@@ -184,7 +184,7 @@ td code, p code { font: 12.5px var(--mono); background: var(--surface); box-shad
         <button id="a-greet">Say hi</button>
         <button id="a-nap">Doze off</button>
       </div>
-      <span class="hint">Or stroke its head, or touch its tail.</span>
+      <span class="hint">Or stroke its head, or rest the cursor on its tail.</span>
     </div>
     <div class="ctrl-row">
       <b>Skin</b>
@@ -261,7 +261,7 @@ function makeBrain(idle = true) {
     tailSpeed: 2, lastMouse: null, mouseMovedAt: -1e9, huntUntil: -1e9, fastFrames: 0, annoyedUntil: 0, modeChangedAt: 0, napFrom: null,
     reset() { this.lastMode = null; this.action = null; },
     start(kind, t, d) { this.action = { kind, start: t, end: t + d, sign: Math.random() < 0.5 ? -1 : 1, amount: rand(0.5, 1) }; },
-    step(t, mode, petTime, tailTime, pointer, mouse) {
+    step(t, mode, petTime, tailTime, pointer, mouse, tailWarning = 0) {
       const dt = Math.min(0.1, Math.max(0, t - (this.lastT ?? t))); this.lastT = t;
       const p = this.pose, ease = (k, target, rate) => { p[k] += (target - p[k]) * (1 - Math.exp(-rate * dt)); };
       if (mode !== this.lastMode) {
@@ -334,6 +334,12 @@ function makeBrain(idle = true) {
       if (annoyed) {
         earL = earR = 34; earK = 18; lid = 0.45; lidK = 14; pupil = 0.55; lookX = 1; lookY = 0.4; headX = 3; tilt = -4;
         mouth = 0.32; tuck = 1; puff = 1; speed = 7; amp = 4; groom = 0; hook = 0;
+      }
+      // A hand resting on the tail: the tip twitches faster and the ears start turning back.
+      if (tailWarning > 0 && !annoyed) {
+        speed = Math.max(speed, 3 + 6 * tailWarning); amp = Math.max(4, amp * (1 - 0.4 * tailWarning));
+        earL = Math.max(earL, 14 * tailWarning); earR = Math.max(earR, 14 * tailWarning); earK = 10;
+        lookX = 1; lookY = 0.4 * tailWarning;
       }
       if (sleepy > 0.01) {
         lid = Math.max(lid, 0.88 * sleepy); headY += 3 * sleepy; tilt += 4 * sleepy * Math.sin(t * 0.4);
@@ -626,9 +632,20 @@ for (const [key, s] of Object.entries(SKINS)) {
 let lastPt = null, strokeLen = 0, hearted = 0, lastMove = 0, petTime = -1e9, tailTime = -1e9, petPoint = null, mouseCat = null;
 function toCat(e) { const r = canvas.getBoundingClientRect(), k = 140 / r.width; return [(e.clientX - r.left) * k, (e.clientY - r.top) * k]; }
 document.addEventListener('pointermove', e => { mouseCat = toCat(e); });
+document.documentElement.addEventListener('pointerleave', () => { mouseCat = null; });
+// The cursor has to stay on the tail for a moment before it counts, so passing over it does nothing.
+const TAIL_DWELL = 1.5;
+let tailSince = null;
+function trackTail(t) {
+  if (!mouseCat || !visible || !touchesTail(mouseCat, brain.pose)) { tailSince = null; return 0; }
+  tailSince ??= t;
+  const held = t - tailSince;
+  if (held >= TAIL_DWELL) { tailTime = t; tailSince = null; }
+  return Math.min(1, held / TAIL_DWELL);
+}
 canvas.addEventListener('pointermove', e => {
   const p = toCat(e), now = performance.now() / 1000;
-  if (touchesTail(p, brain.pose)) { tailTime = now; lastPt = null; return; }
+  if (touchesTail(p, brain.pose)) { lastPt = null; return; }   // the tail isn't for petting
   // Head and body only; a stroke counts once the cursor has really moved across the cat.
   if (!(p[0] > 26 && p[0] < 112 && p[1] > -4 && p[1] < 122)) { lastPt = null; strokeLen = 0; return; }
   if (lastPt) {
@@ -669,7 +686,7 @@ const GALLERY = [
   { name: 'Yawn', when: 'Idle, and when a turn finishes', action: ['yawn', 1.7], parts: 'Mouth becomes a dark oval with a pink tongue; eyes shut, ears turn out, chin lifts.' },
   { name: 'Grooming', when: 'Idle', action: ['groom', 3.4], parts: 'The only extra part: a raised front leg (one curved stroke plus the paw shape) and a pulsing tongue oval.' },
   { name: 'Petting', when: 'Stroke the head', pet: true, parts: 'Head leans toward the hand and tilts into it, eyes turn to ^ ^, cheeks blush, tail sways slow and wide.' },
-  { name: 'Tail touched', when: 'Cursor on the tail', tail: true, parts: 'Ears flatten, eyelids slant into a glare, two tiny fangs, tail puffs (thicker stroke) and wraps in front of the paws.' },
+  { name: 'Tail touched', when: 'Cursor resting on the tail for 1.5 s', tail: true, parts: 'First a warning: the tail tip twitches faster and the ears turn back. Then the ears flatten, eyelids slant into a glare, two tiny fangs, tail puffs (thicker stroke) and wraps in front of the paws.' },
   { name: 'Hunting', when: 'Cursor keeps darting close by', hunt: true, parts: 'Pupils widen almost round, ears forward, a slow butt wiggle and a gentle chatter of the jaw.' },
   { name: 'Following the cursor', when: 'Cursor moving anywhere on screen', follow: true, parts: 'Eyes and head turn toward the cursor for a couple of seconds after it moves.' },
   { name: 'Dozing', when: 'Long task, nobody around for 40 s', nap: true, parts: 'Eyelids droop, the head nods slowly, breathing slows, kneading fades, z’s drift up.' },
@@ -698,10 +715,11 @@ function stepTile(tile, t) {
   if (g.hunt) b.huntUntil = t + 1;
   let pet = -1e9, tail = -1e9, pointer = null, mouse = null;
   if (g.pet) { pet = t; pointer = [70 + 24 * Math.sin(t * 1.4), 30]; }
-  if (g.tail) tail = t % 4.5 < 0.5 ? t : -1e9;
+  let warning = 0;
+  if (g.tail) { const ph = t % 6; if (ph < 1.5) warning = ph / 1.5; else if (ph < 1.7) tail = t; }
   if (g.hunt) mouse = [70 + 70 * Math.cos(t * 2.2), 20 + 40 * Math.sin(t * 3.1)];
   if (g.follow) mouse = [70 + 260 * Math.cos(t * 0.7), 50 + 160 * Math.sin(t * 0.9)];
-  const pose = b.step(t, tileMode, pet, tail, pointer, mouse);
+  const pose = b.step(t, tileMode, pet, tail, pointer, mouse, warning);
   tile.c.setTransform(2, 0, 0, 2, 0, 0); tile.c.clearRect(0, 0, 140, 130);
   drawCat(tile.c, pose, look);
 }
@@ -723,7 +741,8 @@ let galleryDrawn = false;
 function frame(now) {
   if (auto) autoTick(now);
   const t = now / 1000;
-  const pose = brain.step(reduced ? 0 : t, mode, reduced ? -1e9 : petTime, reduced ? -1e9 : tailTime, petPoint, mouseCat);
+  const warning = trackTail(t);
+  const pose = brain.step(reduced ? 0 : t, mode, reduced ? -1e9 : petTime, reduced ? -1e9 : tailTime, petPoint, mouseCat, warning);
   ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, 140, 130);
   drawCat(ctx, pose, look);
   if (!reduced || !galleryDrawn) { for (const tile of tiles) if (tile.onScreen || !galleryDrawn) stepTile(tile, reduced ? 2 : t); galleryDrawn = true; }

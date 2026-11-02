@@ -37,6 +37,21 @@ struct Heart: Identifiable {
     let brain = CatBrain()
     var petTime: Double = -1e9
     var tailTime: Double = -1e9
+    private var tailSince: Double?          // when the cursor started resting on the tail
+    static let tailDwell = 1.5
+
+    /// Called every frame: the cursor has to stay on the tail for a moment before it counts,
+    /// so passing over it on the way to somewhere else does nothing. Returns the warning level.
+    func trackTail(at t: Double) -> CGFloat {
+        let m = NSEvent.mouseLocation
+        let inside = panelFrame.contains(m)
+        guard inside, let c = mouseInCat(), touchesTail(c, lastPose) else { tailSince = nil; return 0 }
+        let since = tailSince ?? t
+        tailSince = since
+        let held = t - since
+        if held >= Self.tailDwell { tailTime = t; tailSince = nil }
+        return CGFloat(min(1, held / Self.tailDwell))
+    }
     var pointer: CGPoint?                   // last stroke, cat coordinates
     var panelFrame: CGRect = .zero
     private var lastPoint: CGPoint?
@@ -48,11 +63,7 @@ struct Heart: Identifiable {
     func pointer(at p: CGPoint) {
         let c = CGPoint(x: p.x - catOrigin.x, y: p.y - catOrigin.y)
         let now = Date().timeIntervalSinceReferenceDate
-        if touchesTail(c, lastPose) {                     // the tail: hands off
-            tailTime = now
-            lastPoint = nil
-            return
-        }
+        if touchesTail(c, lastPose) { lastPoint = nil; return }   // the tail isn't for petting
         // Head and body only. A stroke counts once the cursor has really moved across the cat,
         // so a resting or passing cursor doesn't flicker the cat between moods.
         guard c.x > 26, c.x < 112, c.y > -4, c.y < 122 else { lastPoint = nil; stroke = 0; return }
@@ -92,8 +103,9 @@ struct OverlayView: View {
             let now = tl.date
             let t = now.timeIntervalSinceReferenceDate
             let _ = debugLog(t)
+            let warning = model.trackTail(at: t)
             let pose = model.brain.step(t: t, mode: model.mode, petTime: model.petTime, tailTime: model.tailTime,
-                                        pointer: model.pointer, mouse: model.mouseInCat())
+                                        pointer: model.pointer, mouse: model.mouseInCat(), tailWarning: warning)
             let _ = (model.lastPose = pose)
             let accent = Accent.of(model.mode)
 
