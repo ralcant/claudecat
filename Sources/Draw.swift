@@ -99,7 +99,7 @@ func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
             ctx.stroke(toe, with: ink, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
         }
     }
-    let rightPaw = lerp(CGPoint(x: 83, y: 113.5 - pose.paws[1]), CGPoint(x: 77, y: 74), pose.groom)
+    let rightPaw = lerp(CGPoint(x: 83 + pose.pawsX[1], y: 113.5 - pose.paws[1]), CGPoint(x: 77, y: 74), pose.groom)
     func drawGroomingLeg(_ ctx: inout GraphicsContext) {
         var leg = Path()
         leg.move(to: CGPoint(x: 86, y: 104))
@@ -108,7 +108,7 @@ func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
         ctx.stroke(leg, with: .color(look.fur), style: StrokeStyle(lineWidth: 9, lineCap: .round))
         drawPaw(&ctx, center: rightPaw)
     }
-    drawPaw(&ctx, center: CGPoint(x: 57, y: 113.5 - pose.paws[0]))
+    drawPaw(&ctx, center: CGPoint(x: 57 + pose.pawsX[0], y: 113.5 - pose.paws[0]))
     if pose.groom < 0.05 { drawPaw(&ctx, center: rightPaw) } else if pose.groom < 0.4 { drawGroomingLeg(&ctx) }
     if k >= 0.5 { drawTail(&ctx) }
 

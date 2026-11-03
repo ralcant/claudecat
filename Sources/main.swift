@@ -61,6 +61,7 @@ func demo() {
         ("looking", .working, 1.2, .mouse(CGPoint(x: -400, y: 10)), { $0.activity = "Reading upload.ts"; $0.activityAt = Date() }),
         ("hunting", .working, 0.9, .hunt, { _ in }),
         ("grooming", .working, 1.6, .action(.groom, 3.4), { _ in }),
+        ("paw", .working, 0.5, .action(.pawAway, 1.5), { _ in }),
         ("greeting", .working, 0.7, .action(.greet, 2.4), { $0.prompt = "add rate limiting to the upload endpoint"; $0.promptAt = Date() }),
         ("sleepy", .working, 70, .sleep, { _ in }),
     ]

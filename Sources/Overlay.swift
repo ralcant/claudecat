@@ -38,7 +38,25 @@ struct Heart: Identifiable {
     var petTime: Double = -1e9
     var tailTime: Double = -1e9
     private var tailSince: Double?          // when the cursor started resting on the tail
-    static let tailDwell = 1.5
+    static let tailDwell = 0.8
+
+    private var onPaw: Int?
+    private var pawCooldown: Double = 0
+
+    /// Called every frame: when the cursor lands on a front paw, the cat sometimes pulls it away.
+    func trackPaws(at t: Double) {
+        guard panelFrame.contains(NSEvent.mouseLocation), let c = mouseInCat() else { onPaw = nil; return }
+        let p = lastPose
+        let hit = [CGFloat(57), 83].indices.first { i in
+            let x = [CGFloat(57), 83][i] + p.pawsX[i] + p.bodyX, y = 113.5 - p.paws[i]
+            return pow((c.x - x) / 13, 2) + pow((c.y - y) / 9, 2) < 1
+        }
+        if let hit, hit != onPaw, t > pawCooldown, Double.random(in: 0..<1) < 0.55 {
+            brain.pullPawAway(hit, at: t)
+            pawCooldown = t + 3
+        }
+        onPaw = hit
+    }
 
     /// Called every frame: the cursor has to stay on the tail for a moment before it counts,
     /// so passing over it on the way to somewhere else does nothing. Returns the warning level.
@@ -104,6 +122,7 @@ struct OverlayView: View {
             let t = now.timeIntervalSinceReferenceDate
             let _ = debugLog(t)
             let warning = model.trackTail(at: t)
+            let _ = model.trackPaws(at: t)
             let pose = model.brain.step(t: t, mode: model.mode, petTime: model.petTime, tailTime: model.tailTime,
                                         pointer: model.pointer, mouse: model.mouseInCat(), tailWarning: warning)
             let _ = (model.lastPose = pose)

@@ -22,6 +22,7 @@ struct Pose {
     var pupil: CGFloat = 1            // pupil width multiplier
     var earL: CGFloat = 0, earR: CGFloat = 0   // degrees, + = turned back/out
     var paws: [CGFloat] = [0, 0]
+    var pawsX: [CGFloat] = [0, 0]      // sideways, when a paw is pulled out from under the cursor
     var groom: CGFloat = 0            // right paw raised to the mouth
     var tongue: CGFloat = 0
     var tailPhase: CGFloat = 0, tailAmp: CGFloat = 11
@@ -38,7 +39,7 @@ struct Pose {
 }
 
 final class CatBrain {
-    enum Action { case greet, look, slowBlink, earTwitch, earSwivel, tilt, paw, yawn, tailFlick, groom }
+    enum Action { case greet, look, slowBlink, earTwitch, earSwivel, tilt, paw, yawn, tailFlick, groom, pawAway }
 
     private(set) var pose = Pose()
     var idleActions = true            // off for deterministic snapshots
@@ -63,6 +64,13 @@ final class CatBrain {
     func reset() { lastMode = nil; action = nil }
 
     /// Snapshots: start a specific action now.
+    /// The cursor landed on a front paw (0 = left, 1 = right): pull it out from under it,
+    /// unless the cat is in the middle of something else.
+    func pullPawAway(_ index: Int, at t: Double) {
+        if let a = action, [.groom, .yawn, .greet, .pawAway].contains(a.kind) { return }
+        action = (.pawAway, t, t + 1.5, index == 0 ? -1 : 1, 1)
+    }
+
     func force(_ kind: Action, at t: Double, for duration: Double) {
         lastMode = lastMode ?? .working
         start(kind, t, duration)
@@ -94,7 +102,7 @@ final class CatBrain {
         // Touching the tail beats everything else.
         if t - tailTime < 0.25 {
             if t >= annoyedUntil { action = nil }
-            annoyedUntil = max(annoyedUntil, t + 2.2)
+            annoyedUntil = max(annoyedUntil, t + 1.6)
         }
         let annoyed = t < annoyedUntil
         let petting = !annoyed && t - petTime < 0.35
@@ -140,6 +148,7 @@ final class CatBrain {
             case .tailFlick: 1.4
             case .groom: 3.4
             case .greet: 2.4
+            case .pawAway: 1.5
             }
             start(kind, t, duration)
             nextAction = t + duration + .random(in: 1.5...4.5)
@@ -159,7 +168,7 @@ final class CatBrain {
         var speed: CGFloat = mode == .attention ? 6.5 : 1.8
         var amp: CGFloat = mode == .attention ? 8 : 11
         var hook: CGFloat = 0, tuck: CGFloat = 0, puff: CGFloat = 0, groom: CGFloat = 0
-        var paws: [CGFloat] = [0, 0]
+        var paws: [CGFloat] = [0, 0], pawsX: [CGFloat] = [0, 0]
         var lidK = 8.0, earK = 8.0, mouthDirect: CGFloat? = nil, tongue: CGFloat = 0
 
         // Idle action.
@@ -198,6 +207,13 @@ final class CatBrain {
                 groom = g
                 if g > 0.6 { lid = 1; tongue = CGFloat(0.5 + 0.5 * sin(t * 13)) }
                 headY = 2 * g; tilt = -6 * g
+            case .pawAway:
+                // Quick pull out and up, a short hold, then a slow return.
+                let e = p < 0.15 ? p / 0.15 : p < 0.6 ? 1 : (1 - p) / 0.4
+                let i = a.sign < 0 ? 0 : 1
+                pawsX[i] = a.sign * 14 * e
+                paws[i] = 5 * e
+                look = CGPoint(x: a.sign * 0.5, y: 1); tilt = -a.sign * 3 * e
             }
         }
 
@@ -248,7 +264,7 @@ final class CatBrain {
         }
 
         // Kneading while Claude works.
-        let busy = action.map { [.yawn, .groom, .greet].contains($0.kind) } ?? false
+        let busy = action.map { [.yawn, .groom, .greet, .pawAway].contains($0.kind) } ?? false
         let kneading = mode == .working && !petting && !annoyed && !hunting && !busy
         ease(&knead, kneading ? 1 - 0.8 * sleepy : 0, 3)
         kneadPhase += dt * (5 - 2.5 * Double(sleepy))
@@ -267,6 +283,7 @@ final class CatBrain {
         ease(&pose.pupil, pupil, 5)
         ease(&pose.earL, earL, earK); ease(&pose.earR, earR, earK)
         ease(&pose.paws[0], paws[0], 18); ease(&pose.paws[1], paws[1], 18)
+        ease(&pose.pawsX[0], pawsX[0], 14); ease(&pose.pawsX[1], pawsX[1], 14)
         ease(&pose.groom, groom, 6)
         pose.tongue = tongue
         if let m = mouthDirect { pose.mouth = m } else { ease(&pose.mouth, mouth, 9) }

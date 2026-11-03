@@ -99,7 +99,8 @@ its target, so nothing snaps.
 |---|---|---|
 | Kneading | While Claude works | ![](design/snapshots/working.png) |
 | Petting: leans into your hand, eyes `^ ^`, purrs, hearts | Stroke its head or body with the cursor | ![](design/snapshots/petting.png) |
-| Tail touched: a warning twitch, then ears flat, a glare and a puffed tail whipped away | Rest the cursor on its tail for 1.5 seconds; just passing over it does nothing | ![](design/snapshots/annoyed.png) |
+| Tail touched: a warning twitch, then ears flat, a glare and a puffed tail whipped away | Rest the cursor on its tail for a moment; just passing over it does nothing | ![](design/snapshots/annoyed.png) |
+| Paw pulled away | Sometimes, when the cursor lands on one of its front paws | ![](design/snapshots/paw.png) |
 | Grooming a paw | Now and then while idle | ![](design/snapshots/grooming.png) |
 | Following the cursor with its eyes | Whenever the cursor moves, anywhere on screen | ![](design/snapshots/looking.png) |
 | Hunting: dilated pupils, butt wiggle, chattering | The cursor keeps darting around close by | ![](design/snapshots/hunting.png) |
