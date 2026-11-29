@@ -122,6 +122,10 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 
 .example .avatar { background: var(--tile); border-radius: 12px; padding: 10px 8px 12px; display: grid; justify-items: center; gap: 4px; }
 .example .avatar canvas { width: 160px; height: auto; aspect-ratio: 140 / 130; max-width: 100%; }
 .example .avatar .say { font: 600 12px/1.3 var(--body); color: rgba(255,244,234,.75); text-align: center; min-height: 2.6em; }
+.avatar-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.avatar-pair .avatar canvas { width: 100%; }
+.avatar.proto { box-shadow: inset 0 0 0 1.5px var(--clay); }
+.example:has(.avatar-pair) { grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 300px); }
 .swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .swatches span { width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
 @media (max-width: 760px) { .example { grid-template-columns: 1fr; } .example img { height: 260px; } }
@@ -337,7 +341,10 @@ Rules:
           <div class="swatches" id="sw-patches"></div>
           <details><summary>Show the JSON Claude returned</summary><pre class="json" id="json-patches">Loading…</pre></details>
         </div>
-        <div class="avatar"><canvas id="cv-patches" width="280" height="260" aria-label="Patches as a claudecat"></canvas><div class="say" id="say-patches"></div></div>
+        <div class="avatar-pair">
+          <div class="avatar"><canvas id="cv-patches" width="280" height="260" aria-label="Patches as a claudecat today"></canvas><div class="say">Today</div></div>
+          <div class="avatar proto"><canvas id="cv-patches-proto" width="280" height="260" aria-label="Patches with calico patches, prototype"></canvas><div class="say">With patches (prototype)</div></div>
+        </div>
       </article>
     </div>
   </section>
@@ -564,12 +571,13 @@ function drawCat(c, p, L) {
   c.save(); c.translate(p.bodyX, 0);
   c.lineCap = 'round'; c.lineJoin = 'round';
 
+  const patches = on => { for (const q of L.patches ?? []) if (q.on === on) { ell(c, q.x, q.y, q.rx, q.ry); c.fillStyle = q.color; c.fill(); } };
   const [c1, c2, tip, tw] = tailCurve(p);
   const drawTail = () => {
     c.beginPath(); c.moveTo(98, 108); c.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], tip[0], tip[1]);
-    c.strokeStyle = L.ink; c.lineWidth = tw + 4.6; c.stroke(); c.strokeStyle = L.fur; c.lineWidth = tw; c.stroke();
+    c.strokeStyle = L.ink; c.lineWidth = tw + 4.6; c.stroke(); c.strokeStyle = L.tailFur ?? L.fur; c.lineWidth = tw; c.stroke();
     if (L.stripes) { c.save(); c.lineCap = 'butt'; c.setLineDash([4, 6]); c.lineDashOffset = -14; c.strokeStyle = L.stripe; c.stroke(); c.restore(); }
-    ell(c, tip[0], tip[1], tw / 2, tw / 2); c.fillStyle = L.stripes ? L.stripe : L.fur; c.fill();
+    ell(c, tip[0], tip[1], tw / 2, tw / 2); c.fillStyle = L.tipFur ?? (L.stripes ? L.stripe : L.tailFur ?? L.fur); c.fill();
   };
   if (p.tailTuck < 0.5) drawTail();
 
@@ -578,6 +586,7 @@ function drawCat(c, p, L) {
   body.moveTo(30, 116); body.bezierCurveTo(25, 82, 44, top, 70, top); body.bezierCurveTo(96, top, 115, 82, 110, 116); body.closePath();
   c.fillStyle = L.fur; c.fill(body);
   c.save(); c.clip(body);
+  patches('body');
   for (const y of [80, 91, 102]) for (const m of [-1, 1]) stripe([[70 + m * 44, y - 2], [70 + m * 27, y + 4]], 3.2, [70 + m * 34, y - 3]);
   ell(c, 70, 94, 15, 20); c.fillStyle = L.cream; c.fill();
   c.restore();
@@ -604,7 +613,7 @@ function drawCat(c, p, L) {
   for (const m of [-1, 1]) {
     c.save(); c.translate(m * 20, -21); c.rotate((m < 0 ? -p.earL : p.earR) * Math.PI / 180);
     c.beginPath(); c.moveTo(m * 16, 12); c.lineTo(m * 10, -18); c.quadraticCurveTo(m * 8, -24, m * 4.5, -19); c.lineTo(m * -14, 0); c.closePath();
-    c.fillStyle = L.fur; c.fill(); c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke();
+    c.fillStyle = L.earFur?.[m] ?? L.fur; c.fill(); c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke();
     c.beginPath(); c.moveTo(m * 11, 6); c.lineTo(m * 8.5, -12); c.lineTo(m * -6, 0); c.closePath(); c.fillStyle = L.ear; c.fill();
     c.globalAlpha = 0.85;
     for (let k = 0; k < 3; k++) line(c, [[m * (3 + k * 2.5), 4], [m * (5 + k * 2), -4 - k * 1.5]], L.cream, 1);
@@ -614,6 +623,7 @@ function drawCat(c, p, L) {
   const face = new Path2D(); face.ellipse(0, 1, 37, 29, 0, 0, Math.PI * 2);
   c.fillStyle = L.fur; c.fill(face);
   c.save(); c.clip(face);
+  patches('face');
   stripe([[-10, -11], [-7, -21], [0, -13], [7, -21], [10, -11]]);
   for (const [x0, x1] of [[-4.5, -3.5], [0, 0], [4.5, 3.5]]) stripe([[x0, -30], [x1, -21]], 2.6);
   for (const m of [-1, 1]) { stripe([[m * 22, 3], [m * 38, -2]], 2.2, [m * 30, 3]); stripe([[m * 24, 9], [m * 38, 7]], 2.2, [m * 31, 10]); }
@@ -961,6 +971,18 @@ for (const ex of EXAMPLES) {
     $('sw-' + ex.stem).innerHTML = Object.entries(j.colors).map(([k, v]) => `<span title="${k} ${v}" style="background:${v}"></span>`).join('');
   }).catch(() => { $('json-' + ex.stem).textContent = 'Couldn\'t load examples/' + ex.stem + '.json'; });
 }
+// Prototype: the Patches calico drawn with patches over a white coat (not in the Mac app yet).
+const PATCHES_PROTO = { name: 'Patches', stripes: false, fur: '#F7F3EE', stripe: '#F7F3EE', cream: '#F7F3EE', paw: '#F7F3EE',
+  ear: '#E8B0A6', nose: '#E6A4A4', iris: '#B8A24A', ink: '#3B2519',
+  earFur: { '-1': '#D9924E', '1': '#2A2522' }, tailFur: '#2A2522', tipFur: '#D9924E',
+  patches: [
+    { on: 'face', x: -16, y: -15, rx: 19, ry: 14, color: '#D9924E' },
+    { on: 'face', x: 20, y: -7, rx: 16, ry: 17, color: '#2A2522' },
+    { on: 'body', x: 36, y: 80, rx: 20, ry: 15, color: '#2A2522' },
+    { on: 'body', x: 30, y: 98, rx: 11, ry: 8, color: '#D9924E' },
+    { on: 'body', x: 104, y: 92, rx: 12, ry: 16, color: '#D9924E' },
+  ] };
+EXAMPLES.push({ stem: 'patches-proto', brain: makeBrain(true), look: PATCHES_PROTO, lines: [] });
 const exObserver = new IntersectionObserver(es => es.forEach(e => { const ex = EXAMPLES.find(x => 'cv-' + x.stem === e.target.id); if (ex) ex.onScreen = e.isIntersecting; }));
 EXAMPLES.forEach(ex => { ex.ctx = $('cv-' + ex.stem).getContext('2d'); ex.onScreen = true; exObserver.observe($('cv-' + ex.stem)); });
 function stepExamples(t) {
@@ -970,7 +992,7 @@ function stepExamples(t) {
     ex.ctx.setTransform(2, 0, 0, 2, 0, 0); ex.ctx.clearRect(0, 0, 140, 130);
     drawCat(ex.ctx, pose, ex.look);
     const say = $('say-' + ex.stem), line = pick(ex.lines, t + ex.stem.length, 3.5);
-    if (say.textContent !== line) say.textContent = line;
+    if (say && say.textContent !== line) say.textContent = line;
   }
 }
 $('copy-prompt').addEventListener('click', () => {
