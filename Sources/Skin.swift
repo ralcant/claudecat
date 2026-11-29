@@ -226,18 +226,18 @@ func skinCommand(_ args: [String]) {
         if url.pathExtension.lowercased() == "zip" {
             let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("claudecat-skin-\(getpid())")
             defer { try? FileManager.default.removeItem(at: tmp) }
-            func fail(_ m: String) -> Never { try? FileManager.default.removeItem(at: tmp); claudecat.fail(m) }
+            func bail(_ m: String) -> Never { try? FileManager.default.removeItem(at: tmp); fail(m) }
             let unzip = Process()
             unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
             unzip.arguments = ["-x", "-k", url.path, tmp.path]
             unzip.standardError = FileHandle.nullDevice
-            guard (try? unzip.run()) != nil else { fail("Can't open \(url.lastPathComponent).") }
+            guard (try? unzip.run()) != nil else { bail("Can't open \(url.lastPathComponent).") }
             unzip.waitUntilExit()
-            guard unzip.terminationStatus == 0 else { fail("Can't open \(url.lastPathComponent): it isn't a valid zip.") }
+            guard unzip.terminationStatus == 0 else { bail("Can't open \(url.lastPathComponent): it isn't a valid zip.") }
             let found = FileManager.default.enumerator(at: tmp, includingPropertiesForKeys: nil)?
                 .compactMap { $0 as? URL }
                 .first { $0.pathExtension == "json" && !$0.path.contains("__MACOSX") }
-            guard let found else { fail("No .json skin found inside \(url.lastPathComponent).") }
+            guard let found else { bail("No .json skin found inside \(url.lastPathComponent).") }
             url = found
         }
         guard let d = try? Data(contentsOf: url) else { fail("Can't read \(url.path).") }

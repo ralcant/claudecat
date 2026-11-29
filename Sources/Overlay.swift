@@ -80,6 +80,7 @@ struct Heart: Identifiable {
     private var lastMove: Double = 0
     var lastPose = Pose()
     var badgeFrame: CGRect = .null          // where the "+N" badge is, in panel coordinates
+    var clock: Date?                        // a fixed time to render at (demo video); nil = live
     @Published var detailsMode = DetailsMode.sessions
     var cardStatus = ""                     // the status line as the card shows it
     var textCutOff = false                  // the card's title or status doesn't fit
@@ -144,7 +145,7 @@ struct OverlayView: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: !model.visible)) { tl in
-            let now = tl.date
+            let now = model.clock ?? tl.date
             let t = now.timeIntervalSinceReferenceDate
             let _ = debugLog(t)
             let warning = model.trackTail(at: t)

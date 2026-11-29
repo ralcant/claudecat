@@ -7,7 +7,9 @@ It shows which session is busy and what Claude is doing right now ("Editing uplo
 between it behaves like a cat: it kneads, grooms, follows your cursor, dozes through long tasks,
 leans into your hand when you pet it, and does not like having its tail touched.
 
-![The cat working, with the session name and current activity](design/snapshots/working.png)
+![claudecat in action: working, petting, the session list, a permission prompt, the tail, and done](design/demo.gif)
+
+[Watch the full video (MP4, 27 s)](https://github.com/ralcant/claudecat/raw/main/design/demo.mp4)
 
 - [What it shows](#what-it-shows)
 - [Install](#install)
@@ -274,6 +276,7 @@ Codex only: `claudecat uninstall-hooks --agent codex`.
 ./bin/claudecat demo                        # every state once
 ./bin/claudecat snapshot design/snapshots   # re-render the README images
 ./Tests/run-jitter.sh                       # check no animation shakes
+./Tools/make-demo.sh                        # re-render design/demo.mp4 and demo.gif (needs ffmpeg)
 claude plugin validate .
 ```
 
@@ -293,6 +296,7 @@ claude plugin validate .
 | `commands/skin.md` | The `/claudecat:skin` command |
 | `design/preview.html` | Interactive browser preview, with the behavior code ported to JavaScript |
 | `Tests/jitter.swift` | Runs the behavior code for minutes at 60 fps and flags anything that shakes |
+| `Tools/demo/main.swift` | The demo video: the app's own views in a scripted mock desktop |
 
 `Brain.swift` and `Draw.swift` are mirrored in `design/preview.html`. Change both together.
 
