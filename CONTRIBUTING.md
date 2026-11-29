@@ -58,6 +58,10 @@ maintainer will port it.
 CI runs the build, the behavior check, a hook round-trip and the plugin validator on every pull
 request. GitHub asks the maintainer to approve CI runs for first-time contributors.
 
+`main` is protected: it changes only through pull requests with both CI checks passing
+(`build-and-test` and `binary-guard`), and it can't be force-pushed or deleted. Only the
+maintainer can bypass this, for releases.
+
 ## Sharing a skin
 
 Made a skin you like? Open a pull request adding it to `design/examples/` (the JSON, and a photo
