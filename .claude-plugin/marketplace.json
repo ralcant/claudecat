@@ -8,7 +8,7 @@
     {
       "name": "claudecat",
       "source": "./",
-      "description": "A cat that keeps you company in the corner of your Mac while Claude Code works."
+      "description": "A cat that keeps you company in the corner of your Mac while Claude Code or Codex works."
     }
   ]
 }

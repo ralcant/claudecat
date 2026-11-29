@@ -299,7 +299,7 @@ struct DemoScene: View {
                 Color.black.opacity(0.55 * a)
                 VStack(spacing: 10) {
                     Text("claudecat").font(.system(size: 56, weight: .heavy, design: .rounded))
-                    Text("A cat that keeps you company while Claude Code works")
+                    Text("A cat that keeps you company while Claude Code or Codex works")
                         .font(.system(size: 20, weight: .medium, design: .rounded)).opacity(0.85)
                 }
                 .foregroundStyle(.white).opacity(a)

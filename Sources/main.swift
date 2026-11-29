@@ -1,4 +1,4 @@
-// claudecat — a cat that keeps you company while Claude Code works.
+// claudecat — a cat that keeps you company while Claude Code or Codex works.
 //
 // One binary, two roles:
 //   * `claudecat hook` is what Claude Code runs on each hook event; it updates a small JSON
@@ -9,7 +9,7 @@ import AppKit
 import SwiftUI
 
 let usage = """
-claudecat — a cat that keeps you company while Claude Code works
+claudecat — a cat that keeps you company while Claude Code or Codex works
 
   claudecat demo                 walk through every state once
   claudecat skin [name|file]     list skins, or switch (built-in name, .json, or .zip)
