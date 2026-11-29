@@ -543,7 +543,64 @@ var galleryPoses: [Pose] = Array(repeating: Pose(), count: 12)
     }
 }
 
+// MARK: - Social preview (DEMO_SOCIAL=path.png): a happy, purring cat for link cards
+
+struct SocialPreview: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x241E2A), Color(hex: 0x3A2A33), Color(hex: 0x8A5446)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            RadialGradient(colors: [Color(hex: 0xEE8A63).opacity(0.35), .clear], center: UnitPoint(x: 0.27, y: 0.62),
+                           startRadius: 0, endRadius: 260)
+            HStack(spacing: 34) {
+                ZStack {
+                    Canvas { ctx, _ in
+                        var pose = Pose()
+                        pose.purr = 1; pose.happy = true; pose.lid = 1          // ^ ^ eyes and pink cheeks
+                        pose.tilt = -7; pose.headY = -2; pose.headX = -1
+                        pose.tailAmp = 9; pose.tailPhase = 1.2; pose.tailHook = 0.55
+                        pose.earL = 6; pose.earR = 6
+                        drawCat(&ctx, pose, Skin.fallback.look)
+                    }
+                    .frame(width: 140, height: 130)
+                    .scaleEffect(1.85)
+                    ForEach(Array([(-62.0, -118.0, 20.0, 0.95), (58.0, -138.0, 15.0, 0.75), (84.0, -92.0, 11.0, 0.55)].enumerated()), id: \.offset) { _, h in
+                        Image(systemName: "heart.fill").font(.system(size: h.2)).foregroundStyle(Color(hex: 0xFF7A90).opacity(h.3))
+                            .offset(x: h.0, y: h.1)
+                    }
+                }
+                .frame(width: 270, height: 260)
+                VStack(alignment: .leading, spacing: 12) {
+                    wordmark.font(.system(size: 58, weight: .heavy, design: .rounded))
+                    Text("A cat that keeps you company\nwhile Claude Code or Codex works")
+                        .font(.system(size: 19, weight: .medium, design: .rounded)).opacity(0.85)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("github.com/ralcant/claudecat")
+                        .font(.system(size: 15, weight: .semibold, design: .rounded)).opacity(0.8)
+                        .fixedSize()
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.09)))
+                        .padding(.top, 6)
+                }
+                .foregroundStyle(.white)
+            }
+        }
+        .frame(width: 640, height: 320)
+    }
+}
+
 // MARK: - Render
+
+if let path = ProcessInfo.processInfo.environment["DEMO_SOCIAL"] {
+    MainActor.assumeIsolated {
+        let r = ImageRenderer(content: SocialPreview())
+        r.scale = 2
+        let png = NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!
+        try! png.write(to: URL(fileURLWithPath: path))
+        print("Wrote \(path)")
+    }
+    exit(0)
+}
 
 MainActor.assumeIsolated {
     let out = CommandLine.arguments.dropFirst().first ?? ".build/demo-frames"
