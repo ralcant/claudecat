@@ -123,31 +123,16 @@ claudecat skin grey
 claudecat skin reset
 ```
 
-**Make one from a photo.** With the plugin installed, run `/claudecat:skin` in Claude Code and
-attach a photo of your cat, or describe it. Claude picks the colors, switches to the new skin,
-renders a preview, and adjusts it. You can give it your cat's name and personality too.
+**Make one of your own cat.** Take one to three photos of your cat, then either:
 
-**Write one yourself.** Every field is optional:
+- with the plugin, run `/claudecat:skin` in Claude Code and attach the photos; Claude writes the
+  skin, switches to it and checks a preview against your photos; or
+- in any Claude chat (claude.ai, desktop, mobile), attach the photos and paste the prompt from
+  [SKINS.md](SKINS.md#2-with-any-claude-chat-claudeai-the-desktop-app-the-mobile-app). Save
+  the JSON it returns and run `claudecat skin mochi.json`.
 
-```json
-{
-  "name": "Mochi",
-  "pattern": "tabby",
-  "colors": { "fur": "#A48C70", "stripe": "#4E4034", "cream": "#EAE0D0", "eyes": "#C9BE5E" },
-  "text": {
-    "working": ["Supervising.", "Sitting on the keyboard… jk"],
-    "done": ["Purrfect. Back to you."],
-    "annoyed": ["Hey! Not the tail."]
-  }
-}
-```
-
-```bash
-claudecat skin ~/Downloads/mochi.json   # a .zip containing one .json also works
-```
-
-The cat updates within a second. To share a skin, send the file. The full list of fields is in
-[SKINS.md](SKINS.md).
+The cat updates within a second. To share your cat, send the file. [SKINS.md](SKINS.md) has the
+full guide, the prompt, and every field.
 
 ## How it works
 
@@ -238,8 +223,10 @@ claude plugin validate .
 
 Set `CLAUDECAT_DEBUG=/tmp/frames.txt` when running `claudecat run` to log frame times.
 
-**Releasing.** Bump `version` in `.claude-plugin/plugin.json`, run `./build.sh`, commit the
-rebuilt `bin/claudecat`, and push. Plugin users get the update through `/plugin`.
+**Releasing.** Bump `version` in `.claude-plugin/plugin.json` (Claude Code keeps users on the
+installed version until it changes), run `./build.sh`, commit the rebuilt `bin/claudecat`, and
+push. Users get it once their copy of the marketplace refreshes: `claude plugin marketplace
+update claudecat` from a terminal, or the update option for the marketplace in `/plugin`.
 
 ## License
 

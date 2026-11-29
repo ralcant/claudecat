@@ -1,7 +1,7 @@
 {
   "name": "claudecat",
   "displayName": "claudecat",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A cat that keeps you company in the corner of your Mac while Claude Code works. Pet it, don't touch the tail.",
   "author": {
     "name": "Raul Alcantara"
