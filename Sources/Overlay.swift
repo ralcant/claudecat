@@ -293,6 +293,7 @@ final class TrackingView: NSView {
     var panel: NSPanel!
     var idleSince = Date()
     var skinStamp: Date?
+    let launchedFrom = selfPath()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         panel = NSPanel(contentRect: CGRect(origin: .zero, size: panelSize),
@@ -308,6 +309,13 @@ final class TrackingView: NSView {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = TrackingView(model: model)
         skinStamp = modified(skinURL)
+        // The card can be dragged; keep cursor mapping (tail, paws, eyes) in step with it.
+        NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.model.visible else { return }
+                self.model.panelFrame = self.panel.frame
+            }
+        }
 
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
@@ -327,9 +335,18 @@ final class TrackingView: NSView {
             model.skin = Skin.load()
         }
 
+        // A newer build was installed (plugin update): step aside; the next hook starts the new one.
+        if let marker = try? String(contentsOf: binaryMarker, encoding: .utf8), marker != launchedFrom {
+            NSApp.terminate(nil)
+        }
+
         let sessions = liveSessions()
         func rank(_ m: Mode) -> Int { m == .attention ? 2 : m == .working ? 1 : 0 }
-        let primary = sessions.max { (rank($0.mode), $0.updated) < (rank($1.mode), $1.updated) }
+        // Stick with the session on screen unless another one outranks it, so two busy
+        // sessions don't make the card flip back and forth on every tool call.
+        let best = sessions.max { (rank($0.mode), $0.updated) < (rank($1.mode), $1.updated) }
+        let current = sessions.first { $0.id != nil && $0.id == model.session.id }
+        let primary = current.flatMap { c in best.map { rank($0.mode) > rank(c.mode) ? $0 : c } } ?? best
 
         guard let primary else {
             if model.visible { hide() }
@@ -338,7 +355,9 @@ final class TrackingView: NSView {
         }
         idleSince = now
         let wasDone = model.mode == .done
-        if !model.visible || (wasDone && primary.mode != .done) { model.since = primary.started }
+        if !model.visible || (wasDone && primary.mode != .done) || primary.id != model.session.id {
+            model.since = primary.started
+        }
         if model.mode != primary.mode { model.mode = primary.mode }
         model.session = primary
         model.others = sessions.filter { $0.mode != .done }.count - (primary.mode == .done ? 0 : 1)

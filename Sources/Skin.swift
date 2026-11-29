@@ -175,10 +175,15 @@ func skinCommand(_ args: [String]) {
         var url = URL(fileURLWithPath: (arg as NSString).expandingTildeInPath)
         if url.pathExtension.lowercased() == "zip" {
             let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("claudecat-skin-\(getpid())")
+            defer { try? FileManager.default.removeItem(at: tmp) }
+            func fail(_ m: String) -> Never { try? FileManager.default.removeItem(at: tmp); claudecat.fail(m) }
             let unzip = Process()
             unzip.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
             unzip.arguments = ["-x", "-k", url.path, tmp.path]
-            try? unzip.run(); unzip.waitUntilExit()
+            unzip.standardError = FileHandle.nullDevice
+            guard (try? unzip.run()) != nil else { fail("Can't open \(url.lastPathComponent).") }
+            unzip.waitUntilExit()
+            guard unzip.terminationStatus == 0 else { fail("Can't open \(url.lastPathComponent): it isn't a valid zip.") }
             let found = FileManager.default.enumerator(at: tmp, includingPropertiesForKeys: nil)?
                 .compactMap { $0 as? URL }
                 .first { $0.pathExtension == "json" && !$0.path.contains("__MACOSX") }

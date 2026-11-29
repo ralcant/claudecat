@@ -69,6 +69,7 @@ final class CatBrain {
     func pullPawAway(_ index: Int, at t: Double) {
         if let a = action, [.groom, .yawn, .greet, .pawAway].contains(a.kind) { return }
         action = (.pawAway, t, t + 1.5, index == 0 ? -1 : 1, 1)
+        nextAction = max(nextAction, t + 3)
     }
 
     func force(_ kind: Action, at t: Double, for duration: Double) {

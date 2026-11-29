@@ -59,6 +59,7 @@ func handleHook(override: String? = nil) {
     switch event {
     case "UserPromptSubmit":
         var r = SessionRecord()
+        r.id = sanitize(id)
         r.label = label
         r.prompt = oneLine(p["prompt"] as? String)
         r.promptAt = now
@@ -68,7 +69,16 @@ func handleHook(override: String? = nil) {
 
     case "PreToolUse", "PostToolUse", "show", "working":
         var r = existing ?? SessionRecord()
+        let toolID = p["tool_use_id"] as? String
+        // With parallel tool calls, a tool that was already running can finish while Claude
+        // waits for permission on another one: that mustn't clear the "needs you" state.
+        if event == "PostToolUse", r.mode == .attention, let waiting = r.waitingTool, let toolID, toolID != waiting {
+            return
+        }
+        r.id = sanitize(id)
         if r.mode == .done { r.started = now }
+        r.waitingTool = nil
+        if event == "PreToolUse" { r.lastTool = toolID }
         r.mode = .working
         r.label = label
         r.message = nil
@@ -86,6 +96,7 @@ func handleHook(override: String? = nil) {
            !["permission_prompt", "elicitation_dialog", "agent_needs_input"].contains(type) { return }
         r.mode = .attention
         r.message = oneLine(p["message"] as? String, max: 80)
+        r.waitingTool = r.lastTool
         writeRecord(r, url)
         ensureDaemon()
 
@@ -139,7 +150,8 @@ func editHooks(install: Bool) {
     for event in events {
         var groups = (hooks[event] as? [[String: Any]] ?? []).filter { !isOurs($0) }
         if install, let h = hookPlan.first(where: { $0.event == event }) {
-            var g: [String: Any] = ["hooks": [["type": "command", "command": "'\(exe)' hook", "timeout": 5]]]
+            let quoted = "'" + exe.replacingOccurrences(of: "'", with: "'\\''") + "'"
+            var g: [String: Any] = ["hooks": [["type": "command", "command": "\(quoted) hook", "timeout": 5]]]
             if let m = h.matcher { g["matcher"] = m }
             groups.append(g)
         }

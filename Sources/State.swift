@@ -13,6 +13,7 @@ let lockPath = baseDir.appendingPathComponent("daemon.lock").path
 enum Mode: String, Codable { case working, attention, done }
 
 struct SessionRecord: Codable {
+    var id: String?
     var mode: Mode = .working
     var label = "Claude"          // custom session title, else the project folder
     var prompt: String?
@@ -20,6 +21,8 @@ struct SessionRecord: Codable {
     var activity: String?         // "Editing upload.ts"
     var activityAt: Date?
     var message: String?          // why Claude needs you
+    var lastTool: String?         // tool_use_id of the latest PreToolUse
+    var waitingTool: String?      // the tool Claude is asking permission for
     var started = Date()
     var updated = Date()
 }
@@ -99,4 +102,13 @@ func spawnDaemon() {
     posix_spawnattr_destroy(&attr)
 }
 
-func ensureDaemon() { if !daemonRunning() { spawnDaemon() } }
+/// The binary the hooks are running, so an overlay left over from an older install can retire.
+let binaryMarker = baseDir.appendingPathComponent("binary")
+
+func ensureDaemon() {
+    let me = selfPath()
+    if (try? String(contentsOf: binaryMarker, encoding: .utf8)) != me {
+        try? me.write(to: binaryMarker, atomically: true, encoding: .utf8)
+    }
+    if !daemonRunning() { spawnDaemon() }
+}
