@@ -163,14 +163,15 @@ tail and yawns, every few seconds at random.
 A skin is one JSON file with the cat's colors, any patches (calico, tortie, spotted), and, if you
 like, everything it says. Eight are built in:
 
+| `tabby` (default) | `ginger` | `tuxedo` | `void` |
+|---|---|---|---|
+| <img src="design/skins/tabby.png" width="200"> | <img src="design/skins/ginger.png" width="200"> | <img src="design/skins/tuxedo.png" width="200"> | <img src="design/skins/void.png" width="200"> |
+| **`grey`** | **`calico`** | **`tortie`** | **`cow`** |
+| <img src="design/skins/grey.png" width="200"> | <img src="design/skins/calico.png" width="200"> | <img src="design/skins/tortie.png" width="200"> | <img src="design/skins/cow.png" width="200"> |
+
 ```bash
-claudecat skin tabby      # the default brown mackerel tabby
-claudecat skin ginger
-claudecat skin tuxedo
-claudecat skin void       # a black cat
-claudecat skin grey
-claudecat skin calico     # also: tortie, cow (patched coats)
-claudecat skin reset
+claudecat skin calico     # switch to a built-in
+claudecat skin reset      # back to the tabby
 ```
 
 **Make one of your own cat.** Take one to three photos of your cat, then either:
@@ -181,8 +182,16 @@ claudecat skin reset
   [SKINS.md](SKINS.md#2-with-any-claude-chat-claudeai-the-desktop-app-the-mobile-app). Save
   the JSON it returns and run `claudecat skin mochi.json`.
 
+Here are four real photos run through that prompt, and the cats they became:
+
+| <img src="design/examples/mango.jpg" width="150"> | <img src="design/examples/oreo.jpg" width="150"> | <img src="design/examples/smokey.jpg" width="150"> | <img src="design/examples/patches.jpg" width="150"> |
+|---|---|---|---|
+| <img src="design/examples/mango/working.png" width="200"> | <img src="design/examples/oreo/working.png" width="200"> | <img src="design/examples/smokey/working.png" width="200"> | <img src="design/examples/patches/working.png" width="200"> |
+| [Mango](design/examples/mango.json): orange tabby | [Oreo](design/examples/oreo.json): tuxedo | [Smokey](design/examples/smokey.json): grey, amber eyes | [Patches](design/examples/patches.json): calico, with patches |
+
 The cat updates within a second. To share your cat, send the file. [SKINS.md](SKINS.md) has the
-full guide, the prompt, and every field.
+full guide, the prompt, every field and the patch spots. Photo credits are in
+[design/examples/CREDITS.md](design/examples/CREDITS.md).
 
 ## How it works
 

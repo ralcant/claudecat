@@ -152,16 +152,14 @@ come in the fixed spots listed above, so pick the closest ones.
 
 ## Built-in skins
 
-| Name | |
-|---|---|
-| `tabby` | <img src="design/skins/tabby.png" width="300"> |
-| `ginger` | <img src="design/skins/ginger.png" width="300"> |
-| `tuxedo` | <img src="design/skins/tuxedo.png" width="300"> |
-| `void` | <img src="design/skins/void.png" width="300"> |
-| `grey` | <img src="design/skins/grey.png" width="300"> |
-| `calico` | <img src="design/skins/calico.png" width="300"> |
-| `tortie` | <img src="design/skins/tortie.png" width="300"> |
-| `cow` | <img src="design/skins/cow.png" width="300"> |
+| `tabby` (default) | `ginger` | `tuxedo` | `void` |
+|---|---|---|---|
+| <img src="design/skins/tabby.png" width="200"> | <img src="design/skins/ginger.png" width="200"> | <img src="design/skins/tuxedo.png" width="200"> | <img src="design/skins/void.png" width="200"> |
+| **`grey`** | **`calico`** | **`tortie`** | **`cow`** |
+| <img src="design/skins/grey.png" width="200"> | <img src="design/skins/calico.png" width="200"> | <img src="design/skins/tortie.png" width="200"> | <img src="design/skins/cow.png" width="200"> |
+
+`calico`, `tortie` and `cow` use `patches`; their JSON is in `Sources/Skin.swift` if you want a
+starting point for your own.
 
 ## Managing skins
 
