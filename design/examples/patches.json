@@ -1,0 +1,21 @@
+{
+  "name": "Patches",
+  "pattern": "solid",
+  "colors": {
+    "fur": "#D9924E",
+    "cream": "#F7F3EE",
+    "paws": "#F7F3EE",
+    "ears": "#E8B0A6",
+    "nose": "#E6A4A4",
+    "eyes": "#B8A24A",
+    "outline": "#3B2519"
+  },
+  "text": {
+    "working": ["This box is mine now.", "Managing the project.", "Sitting in the cardboard.", "Delegating to Claude.", "Running the show."],
+    "needsYou": "The boss needs a word.",
+    "done": ["Approved by management.", "Box-certified.", "Good work, team."],
+    "petting": ["You may continue.", "Excellent service.", "prrr, boss purr"],
+    "annoyed": ["You're fired.", "Not the tail!", "Who authorized this?"],
+    "sleepy": ["Box nap in progress.", "Do not disturb the box."]
+  }
+}

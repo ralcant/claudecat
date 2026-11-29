@@ -1,0 +1,22 @@
+{
+  "name": "Oreo",
+  "pattern": "solid",
+  "colors": {
+    "fur": "#1E1C1D",
+    "cream": "#F3F1EE",
+    "paws": "#F3F1EE",
+    "ears": "#6B5A5C",
+    "nose": "#2A2627",
+    "eyes": "#BDBF7A",
+    "outline": "#6B625B",
+    "whiskers": "#FFFFFF"
+  },
+  "text": {
+    "working": ["Reviewing the minutes.", "Proceeding with dignity.", "One moment, please.", "Attending to the matter.", "In formal session."],
+    "needsYou": "Your signature is required.",
+    "done": ["The matter is concluded.", "Adjourned.", "Most satisfactory."],
+    "petting": ["This is permitted.", "Splendid. Continue.", "A refined purr."],
+    "annoyed": ["How uncivilized.", "Unhand the tail.", "I must object."],
+    "sleepy": ["A brief recess.", "Resting my eyes, formally."]
+  }
+}

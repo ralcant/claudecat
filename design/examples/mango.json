@@ -1,0 +1,22 @@
+{
+  "name": "Mango",
+  "pattern": "tabby",
+  "colors": {
+    "fur": "#E39A55",
+    "stripe": "#C06A2C",
+    "cream": "#F6EFE6",
+    "paws": "#F6EFE6",
+    "ears": "#E8A79A",
+    "nose": "#F07A6A",
+    "eyes": "#A89A45",
+    "outline": "#3B2519"
+  },
+  "text": {
+    "working": ["Judging your code.", "Not impressed yet.", "Fine. I'll wait.", "Supervising, reluctantly.", "This had better be good."],
+    "needsYou": "Your turn. Hurry up.",
+    "done": ["Finally.", "Acceptable.", "Don't make it weird."],
+    "petting": ["…okay, one more.", "Don't tell anyone.", "prrr. Ugh."],
+    "annoyed": ["Absolutely not.", "The tail is off-limits.", "Bold move."],
+    "sleepy": ["Ignoring you now.", "Wake me if it compiles."]
+  }
+}

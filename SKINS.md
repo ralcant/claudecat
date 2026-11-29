@@ -73,6 +73,21 @@ it, renders a preview of the cat in a few poses, compares it with your photos an
 If something looks off, tell Claude what to change ("the fur should be greyer, the eyes more
 amber") and install the new version the same way.
 
+### Examples
+
+Four photos run through the prompt above, with the JSON Claude returned and the cat it draws.
+They're in [design/examples](design/examples), and the interactive preview shows them animated.
+
+| Photo | Skin | Result |
+|---|---|---|
+| <img src="design/examples/mango.jpg" width="120"> | [mango.json](design/examples/mango.json): orange tabby, white muzzle and paws | <img src="design/examples/mango/working.png" width="260"> |
+| <img src="design/examples/oreo.jpg" width="120"> | [oreo.json](design/examples/oreo.json): tuxedo, with a lighter outline because the cat is so dark | <img src="design/examples/oreo/working.png" width="260"> |
+| <img src="design/examples/smokey.jpg" width="120"> | [smokey.json](design/examples/smokey.json): blue-grey with amber eyes (the file name said green; the photo wins) | <img src="design/examples/smokey/working.png" width="260"> |
+| <img src="design/examples/patches.jpg" width="120"> | [patches.json](design/examples/patches.json): a calico; the black patches can't be drawn, so it reads as orange-and-white | <img src="design/examples/patches/working.png" width="260"> |
+
+Photo credits are in [design/examples/CREDITS.md](design/examples/CREDITS.md). To preview a skin
+without switching to it: `claudecat snapshot ~/Desktop/preview --skin mango.json`.
+
 ## 3. By hand
 
 Copy one of the built-ins and edit the colors. Every field is optional, and anything you leave
@@ -131,4 +146,5 @@ claudecat skin ~/Downloads/mochi.json
 claudecat skin ~/Downloads/mochi.zip   # a zip with one .json inside also works
 claudecat skin reset              # back to the default tabby
 claudecat snapshot                # render the current skin's poses to ~/.claude-cat/preview/
+claudecat snapshot ~/Desktop/p --skin mochi.json   # preview a skin without switching to it
 ```

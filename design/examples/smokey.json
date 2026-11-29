@@ -1,0 +1,21 @@
+{
+  "name": "Smokey",
+  "pattern": "solid",
+  "colors": {
+    "fur": "#8A8D96",
+    "cream": "#B9B7B4",
+    "paws": "#A9A7A6",
+    "ears": "#C9A9A4",
+    "nose": "#8C6F6B",
+    "eyes": "#E2B524",
+    "outline": "#2A2B30"
+  },
+  "text": {
+    "working": ["Being extremely fluffy.", "Floofing at the problem.", "Shedding on your diff.", "Thinking very hard.", "Staring into the void."],
+    "needsYou": "Smokey requires attention.",
+    "done": ["All done. Admire me.", "Ta-da.", "Now brush me."],
+    "petting": ["Yes. The fluff.", "Deeper. Into the floof.", "prrrrrrrrrr"],
+    "annoyed": ["THE TAIL.", "I am offended.", "Fluff deployed."],
+    "sleepy": ["Becoming a cloud…", "Loaf mode."]
+  }
+}

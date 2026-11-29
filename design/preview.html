@@ -107,6 +107,24 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 
 .details .name em { font: 600 10.5px var(--body); font-style: normal; color: rgba(255,244,234,.42); margin-left: 6px; }
 .details .what { font: 600 11.5px/1.35 var(--body); color: rgba(255,244,234,.66); margin-top: 2px; }
 .details .time { font: 700 11px var(--body); font-variant-numeric: tabular-nums; color: rgba(255,244,234,.42); padding-top: 2px; }
+/* ---------- photo to skin ---------- */
+.prompt pre { white-space: pre-wrap; max-height: 320px; overflow: auto; }
+.examples { display: grid; gap: 18px; }
+.example { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 210px); gap: 16px; align-items: start;
+  background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); padding: 16px; }
+.example figure { margin: 0; display: grid; gap: 6px; }
+.example img { width: 100%; height: 220px; object-fit: cover; border-radius: 10px; display: block; }
+.example figcaption, .example .note { font-size: .8rem; color: var(--muted); line-height: 1.45; }
+.example figcaption a { color: inherit; }
+.example h3 { margin: 0 0 6px; font: 800 1.05rem var(--body); }
+.example details summary { cursor: pointer; font: 700 .85rem var(--body); color: var(--clay); margin-top: 8px; }
+.example pre.json { margin: 8px 0 0; font: 11.5px/1.55 var(--mono); background: var(--bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+.example .avatar { background: var(--tile); border-radius: 12px; padding: 10px 8px 12px; display: grid; justify-items: center; gap: 4px; }
+.example .avatar canvas { width: 160px; height: auto; aspect-ratio: 140 / 130; max-width: 100%; }
+.example .avatar .say { font: 600 12px/1.3 var(--body); color: rgba(255,244,234,.75); text-align: center; min-height: 2.6em; }
+.swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.swatches span { width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+@media (max-width: 760px) { .example { grid-template-columns: 1fr; } .example img { height: 260px; } }
 .details.tip { width: 280px; padding: 10px 14px; border-radius: 12px; }
 .details.tip .name { margin-bottom: 3px; }
 .details .foot { font: 600 10.5px var(--body); color: rgba(255,244,234,.38); padding: 4px 18px 10px; }
@@ -224,6 +242,104 @@ td code, p code { font: 12.5px var(--mono); background: var(--surface); box-shad
       <p>There are no image or sprite files. The cat is about 40 vector shapes drawn in code every frame from one pose of roughly 25 numbers (head offset, eyelid, pupil size, each ear's angle, paw lifts, tail curve). Each behavior just moves those numbers, and every number eases toward its target so nothing snaps. A skin only swaps the colors, so every animation works with every skin.</p>
     </div>
     <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section id="photo-to-skin">
+    <div class="gallery-head">
+      <h2>From a photo to a skin</h2>
+      <p>Four cat photos, each attached to a Claude chat with the prompt below from SKINS.md. Next to each photo is the JSON Claude returned, and the cat claudecat draws from it. Install one with <code>claudecat skin mango.json</code>.</p>
+    </div>
+    <div class="code prompt"><button class="copy" id="copy-prompt">Copy</button><pre id="prompt-text">Make a &quot;claudecat&quot; skin for my cat from these photos. Reply with only a JSON file in this
+format, no commentary:
+
+{
+  &quot;name&quot;: &quot;&lt;my cat&#x27;s name&gt;&quot;,
+  &quot;pattern&quot;: &quot;tabby&quot; or &quot;solid&quot;,
+  &quot;colors&quot;: {
+    &quot;fur&quot;: &quot;#RRGGBB&quot;,       main coat color
+    &quot;stripe&quot;: &quot;#RRGGBB&quot;,    stripe color (tabby only)
+    &quot;cream&quot;: &quot;#RRGGBB&quot;,     muzzle, chin, chest and the light fur around the eyes
+    &quot;paws&quot;: &quot;#RRGGBB&quot;,
+    &quot;ears&quot;: &quot;#RRGGBB&quot;,      the pink inside of the ears
+    &quot;nose&quot;: &quot;#RRGGBB&quot;,
+    &quot;eyes&quot;: &quot;#RRGGBB&quot;,      iris color
+    &quot;outline&quot;: &quot;#RRGGBB&quot;    line color
+  },
+  &quot;text&quot;: {
+    &quot;working&quot;: [&quot;5-8 short lines the cat says while it waits&quot;],
+    &quot;needsYou&quot;: &quot;one line for when it needs my attention&quot;,
+    &quot;done&quot;: [&quot;2-3 lines for when the work is finished&quot;],
+    &quot;petting&quot;: [&quot;2-3 lines for being petted&quot;],
+    &quot;annoyed&quot;: [&quot;2-3 lines for when someone touches its tail&quot;],
+    &quot;sleepy&quot;: [&quot;2-3 lines for when it dozes off&quot;]
+  }
+}
+
+Rules:
+- Pick colors from the photos, not from what&#x27;s typical for the breed.
+- Use &quot;tabby&quot; if the coat has stripes or swirls, otherwise &quot;solid&quot;.
+- For a cat with white areas (tuxedo, bicolor), use white or off-white for &quot;cream&quot; and &quot;paws&quot;.
+- The cat is drawn on a near-black card. For a very dark cat, make &quot;outline&quot; a lighter
+  brown-grey so it stays visible.
+- Keep every text line under 40 characters, in the cat&#x27;s voice. Its personality: &lt;describe it&gt;.</pre></div>
+    <div class="examples" style="margin-top:18px">
+      <article class="example">
+        <figure>
+          <img src="examples/mango.jpg" alt="Photo of the cat used for the Mango skin" loading="lazy">
+          <figcaption>Photo: iezalel williams, <a href="https://commons.wikimedia.org/wiki/File:Grumpy_orange_cat.jpg" target="_blank" rel="noopener">CC0</a>, Wikimedia Commons</figcaption>
+        </figure>
+        <div>
+          <h3 id="name-mango">Mango</h3>
+          <p class="note">Personality given in the prompt: <em>grumpy but secretly affectionate</em>.</p>
+          <p class="note">Orange-and-white with faint stripes on the forehead, so “tabby”. White muzzle and chest became cream; the coral nose and olive eyes come straight from the photo.</p>
+          <div class="swatches" id="sw-mango"></div>
+          <details><summary>Show the JSON Claude returned</summary><pre class="json" id="json-mango">Loading…</pre></details>
+        </div>
+        <div class="avatar"><canvas id="cv-mango" width="280" height="260" aria-label="Mango as a claudecat"></canvas><div class="say" id="say-mango"></div></div>
+      </article>
+      <article class="example">
+        <figure>
+          <img src="examples/oreo.jpg" alt="Photo of the cat used for the Oreo skin" loading="lazy">
+          <figcaption>Photo: Ryan Schwark, <a href="https://commons.wikimedia.org/wiki/File:Tuxedo_cat,_front_view.png" target="_blank" rel="noopener">CC0</a>, Wikimedia Commons</figcaption>
+        </figure>
+        <div>
+          <h3 id="name-oreo">Oreo</h3>
+          <p class="note">Personality given in the prompt: <em>dignified and a bit formal</em>.</p>
+          <p class="note">A tuxedo: solid black with white bib and paws. Following the rule for very dark cats, the outline is a lighter brown-grey so Oreo stays visible on the dark card.</p>
+          <div class="swatches" id="sw-oreo"></div>
+          <details><summary>Show the JSON Claude returned</summary><pre class="json" id="json-oreo">Loading…</pre></details>
+        </div>
+        <div class="avatar"><canvas id="cv-oreo" width="280" height="260" aria-label="Oreo as a claudecat"></canvas><div class="say" id="say-oreo"></div></div>
+      </article>
+      <article class="example">
+        <figure>
+          <img src="examples/smokey.jpg" alt="Photo of the cat used for the Smokey skin" loading="lazy">
+          <figcaption>Photo: Macitotom, <a href="https://commons.wikimedia.org/wiki/File:Grey_cat_green_eyes.jpg" target="_blank" rel="noopener">CC BY-SA 4.0</a>, Wikimedia Commons</figcaption>
+        </figure>
+        <div>
+          <h3 id="name-smokey">Smokey</h3>
+          <p class="note">Personality given in the prompt: <em>fluffy and dramatic</em>.</p>
+          <p class="note">The photo’s file name says “green eyes”, but the eyes are amber, so the skin uses amber: colors come from the photo, not the label. Smokey’s long fur can’t be drawn.</p>
+          <div class="swatches" id="sw-smokey"></div>
+          <details><summary>Show the JSON Claude returned</summary><pre class="json" id="json-smokey">Loading…</pre></details>
+        </div>
+        <div class="avatar"><canvas id="cv-smokey" width="280" height="260" aria-label="Smokey as a claudecat"></canvas><div class="say" id="say-smokey"></div></div>
+      </article>
+      <article class="example">
+        <figure>
+          <img src="examples/patches.jpg" alt="Photo of the cat used for the Patches skin" loading="lazy">
+          <figcaption>Photo: Vitorperrut555, <a href="https://commons.wikimedia.org/wiki/File:Calico_Cat_in_2024.jpg" target="_blank" rel="noopener">CC0</a>, Wikimedia Commons</figcaption>
+        </figure>
+        <div>
+          <h3 id="name-patches">Patches</h3>
+          <p class="note">Personality given in the prompt: <em>bossy, loves boxes</em>.</p>
+          <p class="note">The format’s limit: a calico’s black patches can’t be drawn, so the skin picks the closest colors (orange coat, white bib and paws). Patches comes out orange-and-white.</p>
+          <div class="swatches" id="sw-patches"></div>
+          <details><summary>Show the JSON Claude returned</summary><pre class="json" id="json-patches">Loading…</pre></details>
+        </div>
+        <div class="avatar"><canvas id="cv-patches" width="280" height="260" aria-label="Patches as a claudecat"></canvas><div class="say" id="say-patches"></div></div>
+      </article>
+    </div>
   </section>
 
   <div class="cols">
@@ -834,6 +950,34 @@ function stepTile(tile, t) {
   drawCat(tile.c, pose, look);
 }
 
+/* ---- photo to skin examples: load each JSON and draw the cat it describes ---- */
+const EXAMPLES = ['mango', 'oreo', 'smokey', 'patches'].map(stem => ({ stem, brain: makeBrain(true), look: null, lines: [] }));
+const toLook = j => ({ name: j.name, stripes: j.pattern !== 'solid', fur: j.colors.fur, stripe: j.colors.stripe ?? j.colors.fur,
+  cream: j.colors.cream, paw: j.colors.paws ?? j.colors.fur, ear: j.colors.ears, nose: j.colors.nose, iris: j.colors.eyes, ink: j.colors.outline ?? '#2B221B' });
+for (const ex of EXAMPLES) {
+  fetch(`examples/${ex.stem}.json`).then(r => r.json()).then(j => {
+    ex.look = toLook(j); ex.lines = j.text.working;
+    $('json-' + ex.stem).textContent = JSON.stringify(j, null, 2);
+    $('sw-' + ex.stem).innerHTML = Object.entries(j.colors).map(([k, v]) => `<span title="${k} ${v}" style="background:${v}"></span>`).join('');
+  }).catch(() => { $('json-' + ex.stem).textContent = 'Couldn\'t load examples/' + ex.stem + '.json'; });
+}
+const exObserver = new IntersectionObserver(es => es.forEach(e => { const ex = EXAMPLES.find(x => 'cv-' + x.stem === e.target.id); if (ex) ex.onScreen = e.isIntersecting; }));
+EXAMPLES.forEach(ex => { ex.ctx = $('cv-' + ex.stem).getContext('2d'); ex.onScreen = true; exObserver.observe($('cv-' + ex.stem)); });
+function stepExamples(t) {
+  for (const ex of EXAMPLES) {
+    if (!ex.look || !ex.onScreen) continue;
+    const pose = ex.brain.step(t, 'working', -1e9, -1e9, null, null);
+    ex.ctx.setTransform(2, 0, 0, 2, 0, 0); ex.ctx.clearRect(0, 0, 140, 130);
+    drawCat(ex.ctx, pose, ex.look);
+    const say = $('say-' + ex.stem), line = pick(ex.lines, t + ex.stem.length, 3.5);
+    if (say.textContent !== line) say.textContent = line;
+  }
+}
+$('copy-prompt').addEventListener('click', () => {
+  navigator.clipboard.writeText($('prompt-text').textContent).then(() => { $('copy-prompt').textContent = 'Copied'; setTimeout(() => $('copy-prompt').textContent = 'Copy', 1400); })
+    .catch(() => { const sel = getSelection(), r = document.createRange(); r.selectNodeContents($('prompt-text')); sel.removeAllRanges(); sel.addRange(r); });
+});
+
 /* ---- frame loop ---- */
 const SPIN = '·✢✳✶✻✽';
 function status(t, p) {
@@ -856,6 +1000,7 @@ function frame(now) {
   const pose = brain.step(reduced ? 0 : t, mode, reduced ? -1e9 : petTime, reduced ? -1e9 : tailTime, petPoint, mouseCat, warning);
   ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, 140, 130);
   drawCat(ctx, pose, look);
+  stepExamples(reduced ? 1 : t);
   if (!reduced || !galleryDrawn) { for (const tile of tiles) if (tile.onScreen || !galleryDrawn) stepTile(tile, reduced ? 2 : t); galleryDrawn = true; }
   const secs = Math.max(0, Math.floor((now - since) / 1000));
   $('timer').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;

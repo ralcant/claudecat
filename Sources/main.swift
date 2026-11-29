@@ -13,7 +13,8 @@ claudecat — a cat that keeps you company while Claude Code works
 
   claudecat demo                 walk through every state once
   claudecat skin [name|file]     list skins, or switch (built-in name, .json, or .zip)
-  claudecat snapshot [dir]       render the current skin's poses to PNGs
+  claudecat snapshot [dir] [--skin file] [--only working,petting]
+                                 render poses to PNGs (a skin can be previewed without using it)
   claudecat open [session-id]    jump to a session, like clicking the card
   claudecat quit                 stop the overlay
 
@@ -51,7 +52,8 @@ func demo() {
 
 // MARK: - Snapshot (renders poses to PNG, no screen permission needed)
 
-@MainActor func snapshot(to dir: String) {
+/// `skin` previews a skin without switching to it; `only` limits which poses are rendered.
+@MainActor func snapshot(to dir: String, skin: Skin? = nil, only: Set<String>? = nil) {
     try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
     enum Setup { case none, pet, tail, hunt, mouse(CGPoint), action(CatBrain.Action, Double), sleep }
     let shots: [(name: String, mode: Mode, seconds: Double, setup: Setup, record: (inout SessionRecord) -> Void)] = [
@@ -68,8 +70,9 @@ func demo() {
         ("greeting", .working, 0.7, .action(.greet, 2.4), { $0.prompt = "add rate limiting to the upload endpoint"; $0.promptAt = Date() }),
         ("sleepy", .working, 70, .sleep, { _ in }),
     ]
-    for shot in shots {
+    for shot in shots where only?.contains(shot.name) ?? true {
         let model = CatModel()
+        if let skin { model.skin = skin }
         model.mode = shot.mode
         model.since = Date().addingTimeInterval(-83)
         model.session.label = "api"
@@ -105,6 +108,7 @@ func demo() {
         try? rep.representation(using: .png, properties: [:])?
             .write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(shot.name).png"))
     }
+    if only != nil { print("Wrote \(only!.count) PNGs to \(dir)"); return }
     // The details panel, with a mix of sessions.
     let model = CatModel()
     func rec(_ label: String, _ agent: String, _ mode: Mode, _ mins: Double, _ edit: (inout SessionRecord) -> Void) -> SessionRecord {
@@ -190,8 +194,17 @@ case "quit":
     }
 
 case "snapshot":
-    let dir = args.dropFirst().first ?? baseDir.appendingPathComponent("preview").path
-    MainActor.assumeIsolated { snapshot(to: (dir as NSString).expandingTildeInPath) }
+    // claudecat snapshot [dir] [--skin file.json] [--only working,petting]
+    func option(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+    let dir = args.dropFirst().first.flatMap { $0.hasPrefix("--") ? nil : $0 } ?? baseDir.appendingPathComponent("preview").path
+    var skin: Skin?
+    if let path = option("--skin") {
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: (path as NSString).expandingTildeInPath)),
+              let file = try? JSONDecoder().decode(SkinFile.self, from: data) else { fail("Can't read the skin \(path).") }
+        skin = Skin(file: file)
+    }
+    let only = option("--only").map { Set($0.split(separator: ",").map(String.init)) }
+    MainActor.assumeIsolated { snapshot(to: (dir as NSString).expandingTildeInPath, skin: skin, only: only) }
 
 default:
     print(usage)
