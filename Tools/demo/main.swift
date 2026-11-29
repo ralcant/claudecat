@@ -6,7 +6,7 @@ import AppKit
 import SwiftUI
 
 let fps = 30.0
-let duration = 27.0
+let duration = 35.0
 let W: CGFloat = 960, H: CGFloat = 540
 let S: CGFloat = 1.3                                   // the card, scaled up for video
 let origin = CGPoint(x: W - panelSize.width * S - 6, y: H - panelSize.height * S - 2)
@@ -190,6 +190,7 @@ struct DemoScene: View {
             caption
             pointer
             titleCard
+            skinsSection
             endCard
         }
         .frame(width: W, height: H)
@@ -308,8 +309,66 @@ struct DemoScene: View {
         }
     }
 
+    /// 23.4–27.2: the built-in coats; 27.2–31: real photos and the cats their skins became.
+    @ViewBuilder var skinsSection: some View {
+        let a = smooth((t - 23.4) / 0.4) * (1 - smooth((t - 31.0) / 0.5))
+        if a > 0 {
+            let photos = t >= 27.2
+            let b = photos ? smooth((t - 27.2) / 0.35) : 1 - smooth((t - 26.85) / 0.35)
+            ZStack {
+                Color(hex: 0x15120F)
+                VStack(spacing: 22) {
+                    Text(photos ? "…or make it look like your cat, from a photo" : "Pick a coat")
+                        .font(.system(size: 30, weight: .heavy, design: .rounded))
+                    if photos { photoRow } else { builtinGrid }
+                    Text(photos ? "/claudecat:skin + a photo → Claude writes the skin" : "claudecat skin calico")
+                        .font(.system(size: 15, design: .monospaced)).opacity(0.7)
+                }
+                .foregroundStyle(.white)
+                .opacity(b)
+            }
+            .frame(width: W, height: H)
+            .opacity(a)
+        }
+    }
+
+    var builtinGrid: some View {
+        VStack(spacing: 6) {
+            ForEach(0..<2, id: \.self) { row in
+                HStack(spacing: 18) {
+                    ForEach(0..<4, id: \.self) { col in
+                        let i = row * 4 + col
+                        VStack(spacing: 0) {
+                            cat(i, look: builtins[i].1.look, mode: i % 3 == 1 ? .done : .working)
+                            Text(builtins[i].0).font(.system(size: 14, weight: .semibold, design: .rounded)).opacity(0.8)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    var photoRow: some View {
+        HStack(alignment: .top, spacing: 26) {
+            ForEach(Array(examples.enumerated()), id: \.offset) { i, ex in
+                VStack(spacing: 6) {
+                    Image(nsImage: ex.photo).resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: 150, height: 150).clipShape(RoundedRectangle(cornerRadius: 12))
+                    Image(systemName: "arrow.down").font(.system(size: 16, weight: .bold)).opacity(0.5)
+                    cat(8 + i, look: ex.skin.look, mode: .working)
+                    Text(ex.name).font(.system(size: 14, weight: .semibold, design: .rounded)).opacity(0.8)
+                }
+            }
+        }
+    }
+
+    func cat(_ i: Int, look: Look, mode: Mode) -> some View {
+        let pose = galleryPoses[i]
+        return Canvas { ctx, _ in drawCat(&ctx, pose, look) }.frame(width: 140, height: 130)
+    }
+
     @ViewBuilder var endCard: some View {
-        let a = smooth((t - 23.4) / 0.5)
+        let a = smooth((t - 31.0) / 0.5)
         if a > 0 {
             ZStack {
                 Color(hex: 0x15120F).opacity(0.92 * a)
@@ -339,6 +398,28 @@ struct DemoScene: View {
     }
 }
 
+// MARK: - Skins section data
+
+let builtins: [(String, Skin)] = ["tabby", "ginger", "tuxedo", "void", "grey", "calico", "tortie", "cow"].map {
+    ($0, Skin(file: builtinSkins[$0]!))
+}
+struct Example { let name: String; let photo: NSImage; let skin: Skin }
+let examples: [Example] = ["mango", "oreo", "smokey", "patches"].map { stem in
+    let data = try! Data(contentsOf: URL(fileURLWithPath: "design/examples/\(stem).json"))
+    let file = try! JSONDecoder().decode(SkinFile.self, from: data)
+    return Example(name: file.name ?? stem.capitalized, photo: NSImage(contentsOfFile: "design/examples/\(stem).jpg")!, skin: Skin(file: file))
+}
+// One brain per cat in the skins section, stepped every frame so they all move on their own.
+let galleryBrains: [CatBrain] = (0..<12).map { _ in CatBrain() }
+var galleryPoses: [Pose] = Array(repeating: Pose(), count: 12)
+@MainActor func stepGallery(_ t: Double) {
+    for i in galleryBrains.indices {
+        galleryPoses[i] = galleryBrains[i].step(t: clock(t).timeIntervalSinceReferenceDate + Double(i) * 0.37,
+                                                mode: i < 8 && i % 3 == 1 ? .done : .working,
+                                                petTime: -1e9, tailTime: -1e9, pointer: nil, mouse: nil)
+    }
+}
+
 // MARK: - Render
 
 MainActor.assumeIsolated {
@@ -352,6 +433,7 @@ MainActor.assumeIsolated {
     for f in 0..<frames {
         let t = Double(f) / fps
         apply(t, model, &heartClock)
+        if t >= 23 { stepGallery(t) }
         let r = ImageRenderer(content: DemoScene(t: t, model: model))
         r.scale = 2
         guard let img = r.cgImage else { continue }
