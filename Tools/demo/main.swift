@@ -1,12 +1,13 @@
 // Renders the README demo video, frame by frame, with the app's own views (OverlayView,
 // DetailsView, drawCat) in a mock desktop: a Claude Code terminal, a Codex window, a scripted
-// cursor, captions, and title/end cards. Run ./Tools/make-demo.sh.
+// cursor, captions, and title/end cards: the main story in a Claude Code terminal, quick looks at
+// the Claude app and Codex, then the skins. Run ./Tools/make-demo.sh.
 
 import AppKit
 import SwiftUI
 
 let fps = 30.0
-let duration = 33.0
+let duration = 32.5
 let W: CGFloat = 960, H: CGFloat = 540
 let S: CGFloat = 1.3                                   // the card, scaled up for video
 let origin = CGPoint(x: W - panelSize.width * S - 6, y: H - panelSize.height * S - 2)
@@ -24,16 +25,20 @@ func panel(_ p: CGPoint) -> CGPoint { CGPoint(x: (p.x - origin.x) / S, y: (p.y -
 
 /// The script's beats, in seconds. Everything is timed from these.
 enum Beat {
+    // 1. The main story, in a Claude Code terminal.
     static let show = 2.2                      // prompt sent → the cat appears
-    static let read = 3.8, edit = 5.2
-    static let codex = 6.6                     // a Codex session starts → +1
-    static let petFrom = 7.7, petTo = 10.0
-    static let hoverFrom = 10.6, hoverTo = 12.4
-    static let toApp = 12.8                    // terminal → the Claude app
-    static let ask = 14.2, allow = 15.4        // permission prompt, then Allow
-    static let tailFrom = 16.2, tailHit = 16.9, tailTo = 18.4
-    static let done = 19.0, hide = 21.4
-    static let coats = 21.8, photos = 25.6, end = 29.4
+    static let read = 3.6, edit = 4.9
+    static let petFrom = 6.0, petTo = 8.0
+    static let ask = 8.6, allow = 10.0         // permission prompt, then "Yes"
+    static let tailFrom = 10.7, tailHit = 11.4, tailTo = 12.8
+    static let done = 13.4
+    // 2. A quick look at the Claude app: click the cat, the app jumps to that session.
+    static let app = 15.4, appEdit = 16.0, appClick = 17.3
+    // 3. A glimpse of Codex.
+    static let codex = 19.6
+    static let hide = 22.0
+    // 4. The skins, then the end card.
+    static let coats = 22.4, photos = 25.6, end = 29.0
 }
 
 let prompt = "add rate limiting to the upload endpoint"
@@ -42,16 +47,20 @@ let badge = scene(CGPoint(x: 233, y: 80))
 let tail = scene(CGPoint(x: 152, y: 124))
 let termOrigin = CGPoint(x: 30, y: 44), termSize = CGSize(width: 560, height: 410)
 let lineH: CGFloat = 19
-let allowButton = CGPoint(x: 238, y: 306)    // the app's Allow button
+let yesButton = CGPoint(x: termOrigin.x + 16 + 52, y: termOrigin.y + 30 + 14 + lineH * 11.6)   // the "❯ 1. Yes" row
+let cardTitle = scene(CGPoint(x: 205, y: 80))
 
 /// Cursor keyframes: time → position (nil = hidden).
 let cursorKeys: [(Double, CGPoint?)] = [
     (Beat.petFrom - 0.8, CGPoint(x: 760, y: 560)), (Beat.petFrom, CGPoint(x: head.x, y: head.y - 6)),
-    (Beat.petTo, CGPoint(x: head.x, y: head.y - 6)), (Beat.hoverFrom - 0.3, badge), (Beat.hoverTo, badge),
-    (Beat.ask + 0.5, allowButton), (Beat.allow + 0.3, allowButton), (Beat.tailFrom, tail), (Beat.tailTo, tail),
-    (Beat.tailTo + 0.6, CGPoint(x: 720, y: 300)), (Beat.tailTo + 1.4, CGPoint(x: 980, y: 420)),
+    (Beat.petTo, CGPoint(x: head.x, y: head.y - 6)),
+    (Beat.ask + 0.4, yesButton), (Beat.allow + 0.2, yesButton), (Beat.tailFrom, tail), (Beat.tailTo, tail),
+    (Beat.tailTo + 0.7, CGPoint(x: 720, y: 300)), (Beat.tailTo + 1.4, CGPoint(x: 980, y: 420)),
+    (Beat.tailTo + 1.41, nil), (Beat.app + 0.7, nil),                       // hidden in between
+    (Beat.app + 0.71, CGPoint(x: 900, y: 560)), (Beat.appClick - 0.2, cardTitle),
+    (Beat.appClick + 0.5, cardTitle), (Beat.appClick + 1.3, CGPoint(x: 980, y: 300)),
 ]
-let clicks: [Double] = [Beat.allow]
+let clicks: [Double] = [Beat.allow, Beat.appClick]
 
 func petting(_ t: Double) -> Bool { t > Beat.petFrom + 0.2 && t < Beat.petTo }
 
@@ -59,7 +68,8 @@ func cursor(_ t: Double) -> CGPoint? {
     guard t >= cursorKeys.first!.0, t <= cursorKeys.last!.0 else { return nil }
     var p = cursorKeys.last!.1!
     for (a, b) in zip(cursorKeys, cursorKeys.dropFirst()) where t >= a.0 && t <= b.0 {
-        p = mix(a.1!, b.1!, smooth((t - a.0) / (b.0 - a.0)))
+        guard let from = a.1, let to = b.1 else { return nil }
+        p = mix(from, to, smooth((t - a.0) / (b.0 - a.0)))
     }
     if petting(t) { p.x += 24 * sin((t - Beat.petFrom) * 5.5); p.y += 4 * sin((t - Beat.petFrom) * 11) }  // stroking
     return p
@@ -67,36 +77,42 @@ func cursor(_ t: Double) -> CGPoint? {
 
 struct Caption { let from, to: Double; let text: String }
 let captions = [
-    Caption(from: Beat.show + 0.3, to: Beat.codex - 0.2, text: "Claude works → the cat shows what it's doing"),
-    Caption(from: Beat.codex + 0.1, to: Beat.petFrom - 0.1, text: "A Codex session starts → +1"),
+    Caption(from: Beat.show + 0.3, to: Beat.petFrom - 0.2, text: "Claude works → the cat shows what it's doing"),
     Caption(from: Beat.petFrom + 0.1, to: Beat.petTo, text: "Pet the cat"),
-    Caption(from: Beat.hoverFrom, to: Beat.hoverTo, text: "Hover +1 to see every session"),
-    Caption(from: Beat.toApp, to: Beat.ask - 0.1, text: "Same cat in the Claude app"),
     Caption(from: Beat.ask, to: Beat.allow + 0.3, text: "Claude needs your OK"),
     Caption(from: Beat.tailFrom, to: Beat.tailTo + 0.3, text: "Don't touch the tail"),
-    Caption(from: Beat.done, to: Beat.hide - 0.2, text: "Done → it yawns and slides away"),
+    Caption(from: Beat.done, to: Beat.app - 0.2, text: "Done → a yawn and a ✓"),
+    Caption(from: Beat.app + 0.2, to: Beat.appClick - 0.35, text: "Also in the Claude app"),
+    Caption(from: Beat.appClick - 0.3, to: Beat.codex - 0.2, text: "Click the cat → it opens that session"),
+    Caption(from: Beat.codex + 0.2, to: Beat.hide - 0.1, text: "…and in Codex"),
 ]
 
 @MainActor func apply(_ t: Double, _ m: CatModel, _ heartClock: inout Double) {
     let shown = t >= Beat.show && t < Beat.hide + 0.4
     if shown && !m.visible { m.brain.reset(); m.since = clock(Beat.show) }
     m.visible = shown
-    var api = SessionRecord()
-    api.id = "api"; api.agent = "claude"; api.label = "api"; api.started = clock(Beat.show)
-    api.prompt = prompt; api.promptAt = clock(Beat.show)
-    if t >= Beat.read { api.activity = "Reading upload.ts"; api.activityAt = clock(Beat.read) }
-    if t >= Beat.edit { api.activity = "Editing rateLimit.ts"; api.activityAt = clock(Beat.edit) }
-    if t >= Beat.ask && t < Beat.allow { api.mode = .attention; api.message = "Claude needs your permission to use Bash" }
-    if t >= Beat.allow { api.activity = "Run upload tests"; api.activityAt = clock(Beat.allow) }
-    if t >= Beat.done { api.mode = .done }
-    var web = SessionRecord()
-    web.id = "web"; web.agent = "codex"; web.label = "website"; web.started = clock(Beat.codex)
-    web.activity = "Searching for “hero”"; web.activityAt = clock(Beat.codex)
-    let codexBusy = t >= Beat.codex && t < Beat.done
-    m.mode = api.mode
-    m.session = api
-    m.others = codexBusy ? 1 : 0
-    m.sessions = codexBusy ? [api, web] : [api]
+    var r = SessionRecord()
+    if t < Beat.app {                       // 1. Claude Code in the terminal
+        r.id = "api"; r.agent = "claude"; r.label = "api"; r.started = clock(Beat.show)
+        r.prompt = prompt; r.promptAt = clock(Beat.show)
+        if t >= Beat.read { r.activity = "Reading upload.ts"; r.activityAt = clock(Beat.read) }
+        if t >= Beat.edit { r.activity = "Editing rateLimit.ts"; r.activityAt = clock(Beat.edit) }
+        if t >= Beat.ask && t < Beat.allow { r.mode = .attention; r.message = "Claude needs your permission to use Bash" }
+        if t >= Beat.allow { r.activity = "Run upload tests"; r.activityAt = clock(Beat.allow) }
+        if t >= Beat.done { r.mode = .done }
+    } else if t < Beat.codex {              // 2. a session in the Claude app
+        r.id = "docs"; r.agent = "claude"; r.label = "docs"; r.started = clock(Beat.app)
+        r.prompt = "add install steps to the README"; r.promptAt = clock(Beat.app)
+        if t >= Beat.appEdit { r.activity = "Editing README.md"; r.activityAt = clock(Beat.appEdit) }
+    } else {                                // 3. a Codex session
+        r.id = "website"; r.agent = "codex"; r.label = "website"; r.started = clock(Beat.codex)
+        r.activity = "Editing hero-section.tsx"; r.activityAt = clock(Beat.codex)
+    }
+    if m.visible && m.session.id != r.id { m.brain.reset(); m.since = r.started }   // a new scene says hello
+    m.mode = r.mode
+    m.session = r
+    m.others = 0
+    m.sessions = [r]
 
     // Petting, tail, and where the cat looks.
     let c = cursor(t)
@@ -192,7 +208,7 @@ struct DemoScene: View {
                            center: UnitPoint(x: 0.85, y: 1.0), startRadius: 0, endRadius: 900)
             HStack(spacing: 16) {
                 Circle().fill(Color.white.opacity(0.9)).frame(width: 11, height: 11)
-                Text(chatMode || t >= Beat.toApp ? "Claude" : "Terminal").fontWeight(.semibold)
+                Text(chatMode || (t >= Beat.app && t < Beat.codex) ? "Claude" : "Terminal").fontWeight(.semibold)
                 Text("Shell").opacity(0.8); Text("Edit").opacity(0.8); Text("View").opacity(0.8)
                 Spacer()
                 Text("Sat 5:41 PM")
@@ -200,16 +216,16 @@ struct DemoScene: View {
             .font(.system(size: 12, weight: .medium)).foregroundStyle(.white)
             .padding(.horizontal, 14).frame(width: W, height: 24).background(Color.black.opacity(0.28))
 
-            // Terminal first, then a quick crossfade into the Claude app (DEMO_CHAT=1: the app throughout).
-            let app = chatMode ? 1 : smooth((t - Beat.toApp) / 0.45)
+            // The terminal, then quick crossfades into the Claude app and Codex (DEMO_CHAT=1: the app throughout).
+            let intoApp = chatMode ? 1 : smooth((t - Beat.app) / 0.45)
+            let intoCodex = chatMode ? 0 : smooth((t - Beat.codex) / 0.45)
             ZStack {
-                if app < 1 { terminal.opacity(1 - app) }
-                if app > 0 { chatApp.opacity(app).scaleEffect(0.97 + 0.03 * app) }
+                if intoApp < 1 { terminal.opacity(1 - intoApp) }
+                if intoApp > 0 && intoCodex < 1 { chatApp.opacity(intoApp * (1 - intoCodex)).scaleEffect(0.97 + 0.03 * intoApp) }
+                if intoCodex > 0 { codexTerminal.opacity(intoCodex).scaleEffect(0.97 + 0.03 * intoCodex) }
             }
             .frame(width: termSize.width, height: termSize.height).offset(x: termOrigin.x, y: termOrigin.y)
-            codexWindow
             card
-            details
             caption
             pointer
             titleCard
@@ -235,13 +251,15 @@ struct DemoScene: View {
         }
         return Window(title: "Claude") {
             HStack(spacing: 0) {
+                let selected = chatMode || t >= Beat.appClick ? "docs" : "api"
                 VStack(alignment: .leading, spacing: 4) {
                     Label("New session", systemImage: "square.and.pencil").font(.system(size: 12, weight: .medium)).foregroundStyle(text)
                         .padding(.bottom, 10)
                     Text("Sessions").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(dim).padding(.bottom, 2)
-                    ForEach([("api", true), ("website", false), ("docs", false), ("billing", false)], id: \.0) { name, on in
+                    ForEach(["api", "docs", "website", "billing"], id: \.self) { name in
+                        let on = name == selected
                         HStack(spacing: 6) {
-                            Circle().fill(on ? clay : Color.clear).frame(width: 6, height: 6)
+                            Circle().fill(name == "docs" ? clay : Color.clear).frame(width: 6, height: 6)
                             Text(name).font(.system(size: 12, weight: on ? .semibold : .regular)).foregroundStyle(on ? text : dim)
                         }
                         .padding(.horizontal, 8).padding(.vertical, 5)
@@ -254,53 +272,34 @@ struct DemoScene: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("api").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(text)
+                        Text(selected).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(text)
                         Text("· main").font(.system(size: 12)).foregroundStyle(dim)
                         Spacer()
                     }
+                    let ask = selected == "docs" ? "add install steps to the README" : prompt
                     HStack {
                         Spacer()
-                        Text(String(prompt.prefix(Int(max(0, min(1, (t - 0.8) / 1.2)) * Double(prompt.count)))))
-                            .font(.system(size: 12.5)).foregroundStyle(text)
+                        Text(ask).font(.system(size: 12.5)).foregroundStyle(text)
                             .padding(.horizontal, 11).padding(.vertical, 7)
                             .background(RoundedRectangle(cornerRadius: 12).fill(card))
                     }
-                    .opacity(t >= 0.8 ? 1 : 0)
-                    if t >= Beat.show + 0.2 {
-                        Text("I'll add a per-user rate limit to the upload route.").font(.system(size: 12.5)).foregroundStyle(text)
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        if t >= Beat.read { step("doc.text", "Read", "upload.ts") }
-                        if t >= Beat.edit { step("pencil", "Edited", "rateLimit.ts  +24") }
-                        if t >= Beat.allow { step("terminal", "Ran", "npm test -- upload") }
-                        if t >= Beat.allow + 1.4 { step("checkmark", "42 passing") }
-                    }
-                    if t >= Beat.ask && t < Beat.allow {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Allow Claude to run this command?").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(text)
-                            Text("npm test -- upload").font(.system(size: 12, design: .monospaced)).foregroundStyle(text)
-                                .padding(.horizontal, 8).padding(.vertical, 5)
-                                .background(RoundedRectangle(cornerRadius: 6).fill(Color.black.opacity(0.3)))
-                            HStack(spacing: 8) {
-                                Text("Allow").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-                                    .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().fill(clay))
-                                Text("Deny").font(.system(size: 12, weight: .medium)).foregroundStyle(text)
-                                    .padding(.horizontal, 14).padding(.vertical, 6).background(Capsule().strokeBorder(Color.white.opacity(0.2)))
-                            }
-                        }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(card))
-                    }
-                    if t >= Beat.done {
-                        Text("Uploads are now limited to 30 per minute per user, and the tests pass.")
-                            .font(.system(size: 12.5)).foregroundStyle(text)
-                    } else if t >= Beat.show && !(t >= Beat.ask && t < Beat.allow) {
+                    if selected == "docs" {
+                        Text("On it: adding an Install section with the two plugin commands.").font(.system(size: 12.5)).foregroundStyle(text)
+                        step("doc.text", "Read", "README.md")
+                        if t >= Beat.appEdit { step("pencil", "Editing", "README.md") }
                         HStack(spacing: 6) {
-                            Image(systemName: "sparkle").font(.system(size: 11)).foregroundStyle(clay)
-                                .rotationEffect(.degrees(t * 120))
+                            Image(systemName: "sparkle").font(.system(size: 11)).foregroundStyle(clay).rotationEffect(.degrees(t * 120))
                             Text("Working…").font(.system(size: 12)).foregroundStyle(dim)
                         }
+                    } else {
+                        Text("I'll add a per-user rate limit to the upload route.").font(.system(size: 12.5)).foregroundStyle(text)
+                        VStack(alignment: .leading, spacing: 6) {
+                            step("doc.text", "Read", "upload.ts")
+                            step("pencil", "Edited", "rateLimit.ts  +24")
+                            step("terminal", "Ran", "npm test -- upload")
+                            step("checkmark", "42 passing")
+                        }
+                        Text("Uploads are now limited to 30 per minute per user.").font(.system(size: 12.5)).foregroundStyle(text)
                     }
                     Spacer()
                     HStack {
@@ -344,20 +343,26 @@ struct DemoScene: View {
         }
     }
 
-    @ViewBuilder var codexWindow: some View {
-        let a = smooth((t - Beat.codex) / 0.4) * (1 - smooth((t - Beat.done) / 0.4))
-        Window(title: "website — codex") {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("› tighten the hero copy").foregroundStyle(.white)
-                Text(" ")
-                Text("• Searching for “hero”").foregroundStyle(Color(hex: 0x6FA8F2))
+    /// A Codex session in a terminal, for the short Codex moment.
+    var codexTerminal: some View {
+        let blue = Color(hex: 0x6FA8F2), dim = Color(hex: 0x7E7B88)
+        return Window(title: "~/projects/website — codex") {
+            VStack(alignment: .leading, spacing: 0) {
+                Group {
+                    Text("› tighten the hero copy").foregroundStyle(.white)
+                    Text(" ")
+                    Text("• Read hero-section.tsx")
+                    Text("• Edited hero-section.tsx").foregroundStyle(blue)
+                    Text("    +6 -4").foregroundStyle(dim)
+                    Text(" ")
+                    Text("◦ Working…").foregroundStyle(dim)
+                }
+                .font(.system(size: 12.5, design: .monospaced))
+                .foregroundStyle(Color(hex: 0xD9D6E0))
+                .frame(height: lineH, alignment: .leading)
             }
-            .font(.system(size: 12, design: .monospaced))
-            .padding(14)
+            .padding(.horizontal, 16).padding(.vertical, 14)
         }
-        .frame(width: 300, height: 140)
-        .opacity(a)
-        .offset(x: 630, y: 54 + (1 - a) * 10)
     }
 
     @ViewBuilder var card: some View {
@@ -367,16 +372,6 @@ struct DemoScene: View {
             .scaleEffect(S, anchor: .topLeading)
             .opacity(inT * (1 - out))
             .offset(x: origin.x, y: origin.y + (1 - inT) * 18)
-    }
-
-    @ViewBuilder var details: some View {
-        let a = smooth((t - (Beat.hoverFrom + 0.35)) / 0.15) * (1 - smooth((t - Beat.hoverTo) / 0.15))
-        if a > 0 {
-            DetailsView(model: model, now: clock(t))
-                .scaleEffect(S, anchor: .bottomTrailing)
-                .opacity(a)
-                .frame(width: origin.x + (344 + 10) * S, height: origin.y + 22 * S, alignment: .bottomTrailing)
-        }
     }
 
     @ViewBuilder var caption: some View {
