@@ -1,5 +1,5 @@
-// The details panel: hover the card's text and it shows every live session in full (long
-// names and status lines don't fit on the card), each one clickable.
+// The details panel: hover the card's "+N" badge and it lists every live session in full,
+// each one clickable.
 
 import AppKit
 import SwiftUI
@@ -92,7 +92,7 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Shows the details panel above the card while the cursor rests on the card's text or on the
+/// Shows the details panel above the card while the cursor rests on the "+N" badge or on the
 /// panel itself, with a short delay each way so it doesn't flicker.
 @MainActor final class DetailsController {
     let panel: NSPanel
@@ -101,8 +101,6 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     private var leftSince: Double?
     private(set) var shown = false
 
-    /// The card's text block, in the main panel's flipped coordinates.
-    static let textArea = CGRect(x: 160, y: 58, width: 184, height: 102)
 
     init(model: CatModel) {
         host = FirstMouseHostingView(rootView: DetailsView(model: model))
@@ -117,10 +115,11 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     }
 
     /// Called every frame with the card's screen frame.
-    func update(t: Double, cardFrame: CGRect, visible: Bool) {
+    /// `badge` is the "+N" badge in the card's flipped coordinates (`.null` when there's none).
+    func update(t: Double, cardFrame: CGRect, badge: CGRect, visible: Bool) {
         let m = NSEvent.mouseLocation
-        let inText = Self.textArea.contains(CGPoint(x: m.x - cardFrame.minX, y: cardFrame.maxY - m.y))
-        let hovering = visible && (inText || (shown && panel.frame.contains(m)))
+        let onBadge = !badge.isNull && badge.insetBy(dx: -4, dy: -4).contains(CGPoint(x: m.x - cardFrame.minX, y: cardFrame.maxY - m.y))
+        let hovering = visible && (onBadge || (shown && panel.frame.contains(m)))
         if hovering {
             leftSince = nil
             hoverSince = hoverSince ?? t

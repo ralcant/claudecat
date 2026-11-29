@@ -33,9 +33,10 @@ leans into your hand when you pet it, and does not like having its tail touched.
 The name is the session title if you've set one with `/rename`, otherwise the project folder.
 Claude Code doesn't pass its auto-generated session titles to hooks, so those can't be shown.
 
-**Hover the card's text to see every session.** A panel opens above the card with each live
-session's full name, what it's doing and how long it's been going, from Claude Code and Codex
-alike. Click any of them to open it.
+**Hover the `+N` to see every session.** When more than one session is busy, the card shows a
+`+N` badge. Hover it and a panel opens above the card with each live session's full name, what
+it's doing and how long it's been going, from Claude Code and Codex alike. Click any of them to
+open it.
 
 ![The details panel listing three sessions](design/snapshots/details.png)
 

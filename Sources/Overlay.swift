@@ -79,6 +79,7 @@ struct Heart: Identifiable {
     private var hearted: CGFloat = 0
     private var lastMove: Double = 0
     var lastPose = Pose()
+    var badgeFrame: CGRect = .null          // where the "+N" badge is, in panel coordinates
     var onFrame: ((Double) -> Void)?        // per-frame work outside SwiftUI (the details panel)
 
     func pointer(at p: CGPoint) {
@@ -172,6 +173,9 @@ struct OverlayView: View {
                                 .foregroundStyle(Accent.text.opacity(0.75))
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Capsule().fill(Color.white.opacity(0.12)))
+                                .background(GeometryReader { g in
+                                    Color.clear.preference(key: BadgeFrameKey.self, value: g.frame(in: .named("panel")))
+                                })
                         }
                     }
                     Text(status(now: now, pose: pose))
@@ -191,6 +195,10 @@ struct OverlayView: View {
                 .offset(x: 172, y: 72)
             }
             .frame(width: panelSize.width, height: panelSize.height, alignment: .topLeading)
+            .coordinateSpace(name: "panel")
+            .onPreferenceChange(BadgeFrameKey.self) { frame in
+                MainActor.assumeIsolated { model.badgeFrame = frame }
+            }
         }
     }
 
@@ -331,7 +339,8 @@ final class TrackingView: NSView {
         panel.contentView = TrackingView(model: model)
         model.onFrame = { [weak self] t in
             guard let self else { return }
-            self.details.update(t: t, cardFrame: self.model.panelFrame, visible: self.model.visible)
+            self.details.update(t: t, cardFrame: self.model.panelFrame, badge: self.model.others > 0 ? self.model.badgeFrame : .null,
+                                visible: self.model.visible)
         }
         skinStamp = modified(skinURL)
         // The card can be dragged; keep cursor mapping (tail, paws, eyes) in step with it.
@@ -430,4 +439,13 @@ let debugFile: FileHandle? = ProcessInfo.processInfo.environment["CLAUDECAT_DEBU
 }
 func debugLog(_ t: Double) {
     debugFile?.write("\(t)\n".data(using: .utf8)!)
+}
+
+/// Reports where the "+N" badge sits, so hovering it can open the details panel.
+struct BadgeFrameKey: PreferenceKey {
+    static var defaultValue: CGRect { .null }
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if !next.isNull { value = next }
+    }
 }
