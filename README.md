@@ -189,7 +189,7 @@ full guide, the prompt, and every field.
 ## How it works
 
 ```
-Claude Code ── hook event ──▶ claudecat hook ──▶ ~/.claude-cat/sessions/<session>.json
+Claude Code / Codex ── hook event ──▶ claudecat hook ──▶ ~/.claude-cat/sessions/<session>.json
                                      │
                                      └─ starts the overlay if it isn't running
                                                 │
@@ -199,7 +199,7 @@ claudecat run (the overlay) ◀── reads every 0.25 s ──┘
 `claudecat` is one Swift binary with no app bundle, no network access, and no special
 permissions. It plays two roles:
 
-- **`claudecat hook`** is what Claude Code runs on each event. It reads the event from stdin,
+- **`claudecat hook`** is what Claude Code (or Codex, with `--agent codex`) runs on each event. It reads the event from stdin,
   updates that session's small JSON file, and starts the overlay if needed. It takes a few
   milliseconds.
 - **`claudecat run`** is the overlay: a borderless, non-activating panel in the bottom-right
@@ -211,7 +211,7 @@ permissions. It plays two roles:
 | `UserPromptSubmit` | Session is working; the card shows your prompt |
 | `PreToolUse` | Card shows what the tool is doing ("Editing upload.ts") |
 | `PostToolUse` | Back to working after you approve a permission |
-| `Notification` (permission, question) | Needs you, with the reason |
+| `Notification` (permission, question) | Needs you, with the reason. Codex sends `PermissionRequest` instead |
 | `Stop` | Done for this session |
 | `SessionEnd` | Forgets the session |
 
@@ -238,6 +238,15 @@ as enabled, or, for source installs, `~/.claude/settings.json` should contain `c
 **"Claude needs you" never shows.** It relies on Claude Code's `Notification` hook. If your
 version doesn't send it for permission prompts, the cat keeps showing "working" while it waits.
 
+**Nothing happens in Codex.** Codex skips hooks until you trust them: run `/hooks` in the Codex
+CLI, or Review hooks in the app (the hooks are listed as "Hook 1" to "Hook 6"; Codex has no way
+to name them). Codex asks again whenever the hooks change.
+
+**Clicking the card doesn't open the session.** `~/.claude-cat/last-click.txt` records what the
+last click did. If it didn't change when you clicked, the click didn't reach the card. If it says
+"nothing to open", the session started before claudecat recorded its app; it will work for the
+next prompt.
+
 **macOS blocks the binary.** That only happens to files downloaded with a browser. Clear the flag
 with `xattr -d com.apple.quarantine bin/claudecat`, or build from source.
 
@@ -245,7 +254,11 @@ with `xattr -d com.apple.quarantine bin/claudecat`, or build from source.
 
 Plugin: run `/plugin`, uninstall claudecat, then `rm -rf ~/.claude-cat`.
 
-From source: `./uninstall.sh` removes the hooks, stops the overlay and deletes `~/.claude-cat`.
+From source: `./uninstall.sh` removes the hooks (Claude Code and Codex), stops the overlay and
+deletes claudecat's files in `~/.claude-cat`, keeping any skins you made in
+`~/.claude-cat/skins`.
+
+Codex only: `claudecat uninstall-hooks --agent codex`.
 
 ## Development
 
@@ -266,7 +279,7 @@ claude plugin validate .
 | `Sources/Brain.swift` | Behavior: idle actions, petting, tail, hunting, dozing |
 | `Sources/Draw.swift` | The cat drawing |
 | `Sources/Overlay.swift` | The panel and card |
-| `Sources/Details.swift` | The hover panel listing every session |
+| `Sources/Details.swift` | The panel above the card: every session (from `+N`), or a cut-off title in full |
 | `Sources/Skin.swift` | Skins and the built-in ones |
 | `Sources/main.swift` | Command line, demo and snapshots |
 | `hooks/hooks.json`, `.claude-plugin/` | Plugin and marketplace manifests |
