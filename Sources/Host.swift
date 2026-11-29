@@ -57,8 +57,14 @@ struct Host {
         NSWorkspace.shared.open(url)
         did.append("sent \(url.absoluteString)")
     }
+    // The Codex app (inside ChatGPT) opens a thread from a link; a Codex hook's session id is the thread id.
+    if r.agent == "codex", let id = r.id?.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+       r.hostApp == "com.openai.codex", let url = URL(string: "codex://threads/\(id)") {
+        NSWorkspace.shared.open(url)
+        did.append("sent \(url.absoluteString)")
+    }
     defer { noteClick(r, did) }
-    if r.desktopSession != nil { return }
+    if r.desktopSession != nil || did.contains(where: { $0.hasPrefix("sent codex://") }) { return }
 
     // Terminal and iTerm2 can select the tab running the session by its tty.
     guard let tty = r.tty, let bundle = r.hostApp ?? app?.bundleIdentifier else { return }

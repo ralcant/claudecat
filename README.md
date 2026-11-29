@@ -38,6 +38,7 @@ Claude Code doesn't pass its auto-generated session titles to hooks, so those ca
 | Where the session runs | What a click does |
 |---|---|
 | Claude desktop app (Code tab) | Opens that exact session |
+| Codex in the ChatGPT app | Opens that exact Codex thread |
 | Terminal or iTerm2 | Brings the app forward and selects the tab running the session. The first time, macOS asks to allow controlling Terminal/iTerm2 |
 | VS Code, Cursor, other terminals | Brings the app forward (it can't pick the tab) |
 
