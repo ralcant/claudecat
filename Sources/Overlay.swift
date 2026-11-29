@@ -10,9 +10,10 @@ enum Accent {
     static let card = Color(hex: 0x1E1915, opacity: 0.94)
     static let text = Color(hex: 0xFFF4EA)
     static let heart = Color(hex: 0xFF7A90)
-    static func of(_ m: Mode) -> Color {
+    /// "Working" takes the agent's own color (Claude warm, Codex cool); the other states are shared.
+    static func of(_ m: Mode, agent id: String? = nil) -> Color {
         switch m {
-        case .working: Color(hex: 0xE07A52)
+        case .working: Color(hex: agent(id).workingColor)
         case .attention: Color(hex: 0xF5B83D)
         case .done: Color(hex: 0x7CC88A)
         }
@@ -29,6 +30,7 @@ struct Heart: Identifiable {
     @Published var mode: Mode = .working
     @Published var session = SessionRecord()
     @Published var others = 0               // other busy sessions
+    @Published var sessions: [SessionRecord] = []   // every live session, the one on the card first
     @Published var since = Date()
     @Published var visible = false
     @Published var hearts: [Heart] = []
@@ -77,6 +79,7 @@ struct Heart: Identifiable {
     private var hearted: CGFloat = 0
     private var lastMove: Double = 0
     var lastPose = Pose()
+    var onFrame: ((Double) -> Void)?        // per-frame work outside SwiftUI (the details panel)
 
     func pointer(at p: CGPoint) {
         let c = CGPoint(x: p.x - catOrigin.x, y: p.y - catOrigin.y)
@@ -126,7 +129,8 @@ struct OverlayView: View {
             let pose = model.brain.step(t: t, mode: model.mode, petTime: model.petTime, tailTime: model.tailTime,
                                         pointer: model.pointer, mouse: model.mouseInCat(), tailWarning: warning)
             let _ = (model.lastPose = pose)
-            let accent = Accent.of(model.mode)
+            let _ = DispatchQueue.main.async { [model] in model.onFrame?(t) }
+            let accent = Accent.of(model.mode, agent: model.session.agent)
 
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -162,20 +166,12 @@ struct OverlayView: View {
                             .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(Accent.text)
                             .lineLimit(1)
-                        if model.session.agent == "codex" {
-                            Text("Codex")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .foregroundStyle(Accent.text.opacity(0.75))
-                                .padding(.horizontal, 5).padding(.vertical, 1)
-                                .background(Capsule().fill(Color.white.opacity(0.12)))
-                        }
                         if model.others > 0 {
                             Text("+\(model.others)")
                                 .font(.system(size: 10, weight: .bold, design: .rounded))
                                 .foregroundStyle(Accent.text.opacity(0.75))
                                 .padding(.horizontal, 5).padding(.vertical, 1)
                                 .background(Capsule().fill(Color.white.opacity(0.12)))
-                                .help("\(model.others) more Claude session\(model.others == 1 ? "" : "s") running")
                         }
                     }
                     Text(status(now: now, pose: pose))
@@ -317,6 +313,7 @@ final class TrackingView: NSView {
     let model = CatModel()
     var panel: NSPanel!
     var idleSince = Date()
+    lazy var details = DetailsController(model: model)
     var skinStamp: Date?
     let launchedFrom = selfPath()
 
@@ -332,6 +329,10 @@ final class TrackingView: NSView {
         panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = TrackingView(model: model)
+        model.onFrame = { [weak self] t in
+            guard let self else { return }
+            self.details.update(t: t, cardFrame: self.model.panelFrame, visible: self.model.visible)
+        }
         skinStamp = modified(skinURL)
         // The card can be dragged; keep cursor mapping (tail, paws, eyes) in step with it.
         NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
@@ -385,6 +386,8 @@ final class TrackingView: NSView {
         if model.mode != primary.mode { model.mode = primary.mode }
         model.session = primary
         model.others = sessions.filter { $0.mode != .done }.count - (primary.mode == .done ? 0 : 1)
+        model.sessions = [primary] + sessions.filter { $0.id != primary.id }
+            .sorted { (rank($0.mode), $0.updated) > (rank($1.mode), $1.updated) }
         if !model.visible { show() }
     }
 
@@ -408,6 +411,7 @@ final class TrackingView: NSView {
 
     func hide() {
         model.visible = false
+        if details.shown { details.hide() }
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = 0.35
             panel.animator().alphaValue = 0

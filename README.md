@@ -33,6 +33,12 @@ leans into your hand when you pet it, and does not like having its tail touched.
 The name is the session title if you've set one with `/rename`, otherwise the project folder.
 Claude Code doesn't pass its auto-generated session titles to hooks, so those can't be shown.
 
+**Hover the card's text to see every session.** A panel opens above the card with each live
+session's full name, what it's doing and how long it's been going, from Claude Code and Codex
+alike. Click any of them to open it.
+
+![The details panel listing three sessions](design/snapshots/details.png)
+
 **Click the card to jump to that session.** Drag it to move it.
 
 | Where the session runs | What a click does |
@@ -87,8 +93,8 @@ Use one method, not both, or every hook will run twice.
 ## Codex
 
 The same cat works for [Codex](https://developers.openai.com/codex), the CLI and the desktop
-app. Codex sessions get a small **Codex** tag on the card, and Claude Code and Codex sessions
-can run side by side under one cat.
+app. The card's "working" color tells the agents apart: warm orange for Claude Code, blue for
+Codex. Claude Code and Codex sessions can run side by side under one cat.
 
 ![A Codex session waiting for approval](design/snapshots/codex.png)
 
@@ -96,12 +102,12 @@ Codex doesn't install hooks from plugins, so set it up with one command (from a 
 repo, or with the binary that the Claude Code plugin installed):
 
 ```bash
-claudecat install-hooks --codex
+claudecat install-hooks --agent codex
 ```
 
 This adds claudecat's hooks to `~/.codex/hooks.json` (a backup is saved next to it), keeping any
 hooks you already have. Then open Codex and run `/hooks` once to review and trust them: Codex
-skips hooks until you do. Remove them with `claudecat uninstall-hooks --codex`.
+skips hooks until you do. Remove them with `claudecat uninstall-hooks --agent codex`.
 
 What's different from Claude Code:
 
@@ -247,12 +253,14 @@ claude plugin validate .
 
 | Path | What's in it |
 |---|---|
-| `Sources/Hooks.swift` | Hook events to session state; tool calls to "Editing upload.ts" |
+| `Sources/Agents.swift` | One adapter per agent (Claude Code, Codex): hook config, events, links |
+| `Sources/Hooks.swift` | Shared: hook events to session state; tool calls to "Editing upload.ts"; installing hooks |
 | `Sources/State.swift` | Session files and starting the overlay |
 | `Sources/Host.swift` | Finding a session's app and terminal tab; opening it on click |
 | `Sources/Brain.swift` | Behavior: idle actions, petting, tail, hunting, dozing |
 | `Sources/Draw.swift` | The cat drawing |
 | `Sources/Overlay.swift` | The panel and card |
+| `Sources/Details.swift` | The hover panel listing every session |
 | `Sources/Skin.swift` | Skins and the built-in ones |
 | `Sources/main.swift` | Command line, demo and snapshots |
 | `hooks/hooks.json`, `.claude-plugin/` | Plugin and marketplace manifests |
@@ -261,6 +269,12 @@ claude plugin validate .
 | `Tests/jitter.swift` | Runs the behavior code for minutes at 60 fps and flags anything that shakes |
 
 `Brain.swift` and `Draw.swift` are mirrored in `design/preview.html`. Change both together.
+
+**Adding another agent.** Any tool with Claude Code–style command hooks can be supported by one
+adapter in `Sources/Agents.swift`: say where its hooks file lives and which events to register,
+map its payloads to the shared events (prompt, tool start, tool end, needs you, stop, end), and
+optionally give a link that opens a session in its app. List it in `allAgents`, and
+`claudecat install-hooks --agent <id>` works for it.
 
 Set `CLAUDECAT_DEBUG=/tmp/frames.txt` when running `claudecat run` to log frame times.
 

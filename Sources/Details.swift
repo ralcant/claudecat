@@ -1,0 +1,160 @@
+// The details panel: hover the card's text and it shows every live session in full (long
+// names and status lines don't fit on the card), each one clickable.
+
+import AppKit
+import SwiftUI
+
+/// Status line for any session, without the cat's own commentary.
+func sessionStatus(_ r: SessionRecord, now: Date) -> String {
+    switch r.mode {
+    case .attention: return r.message ?? "Needs your OK"
+    case .done: return "Done"
+    case .working:
+        if let a = r.activity, let at = r.activityAt, now.timeIntervalSince(at) < 60 { return a }
+        if let p = r.prompt { return "“\(p)”" }
+        return "Working…"
+    }
+}
+
+func elapsed(since start: Date, now: Date) -> String {
+    let s = max(0, Int(now.timeIntervalSince(start)))
+    return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+}
+
+struct DetailsView: View {
+    @ObservedObject var model: CatModel
+    var now: Date? = nil              // fixed time for snapshots
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { tl in
+            let now = self.now ?? tl.date
+            let rows = model.sessions
+            let mixed = Set(rows.map { $0.agent ?? "claude" }).count > 1
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                    if i > 0 { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1).padding(.horizontal, 14) }
+                    row(r, now: now, mixed: mixed)
+                        .contentShape(Rectangle())
+                        .onTapGesture { openSession(r) }
+                }
+                Text(rows.count == 1 ? "Click to open it" : "Click a session to open it")
+                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(Accent.text.opacity(0.38))
+                    .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 10)
+            }
+            .padding(.top, 6)
+            .frame(width: 300, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Accent.card))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .padding(10)   // room for the shadow
+            .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+            .fixedSize()
+        }
+    }
+
+    func row(_ r: SessionRecord, now: Date, mixed: Bool) -> some View {
+        let accent = Accent.of(r.mode, agent: r.agent)
+        return HStack(alignment: .top, spacing: 9) {
+            Circle().fill(accent)
+                .frame(width: 7, height: 7)
+                .shadow(color: accent.opacity(0.8), radius: 3)
+                .padding(.top, 5)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(r.label)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .foregroundStyle(Accent.text)
+                        .lineLimit(2)
+                    if mixed {
+                        Text(agent(r.agent).name)
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(Accent.text.opacity(0.42))
+                    }
+                }
+                Text(sessionStatus(r, now: now))
+                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(Accent.text.opacity(0.66))
+                    .lineLimit(4)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 6)
+            Text(elapsed(since: r.started, now: now))
+                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(Accent.text.opacity(0.42))
+                .padding(.top, 1)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+}
+
+/// Lets the first click on a non-activating panel reach SwiftUI.
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Shows the details panel above the card while the cursor rests on the card's text or on the
+/// panel itself, with a short delay each way so it doesn't flicker.
+@MainActor final class DetailsController {
+    let panel: NSPanel
+    let host: FirstMouseHostingView<DetailsView>
+    private var hoverSince: Double?
+    private var leftSince: Double?
+    private(set) var shown = false
+
+    /// The card's text block, in the main panel's flipped coordinates.
+    static let textArea = CGRect(x: 160, y: 58, width: 184, height: 102)
+
+    init(model: CatModel) {
+        host = FirstMouseHostingView(rootView: DetailsView(model: model))
+        panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.contentView = host
+    }
+
+    /// Called every frame with the card's screen frame.
+    func update(t: Double, cardFrame: CGRect, visible: Bool) {
+        let m = NSEvent.mouseLocation
+        let inText = Self.textArea.contains(CGPoint(x: m.x - cardFrame.minX, y: cardFrame.maxY - m.y))
+        let hovering = visible && (inText || (shown && panel.frame.contains(m)))
+        if hovering {
+            leftSince = nil
+            hoverSince = hoverSince ?? t
+            if !shown, t - hoverSince! > 0.35 { show(above: cardFrame) }
+        } else {
+            hoverSince = nil
+            leftSince = leftSince ?? t
+            if shown, !visible || t - leftSince! > 0.3 { hide() }
+        }
+        if shown { place(above: cardFrame) }
+    }
+
+    private func place(above card: CGRect) {
+        let size = host.fittingSize
+        // Right-aligned with the card, its bottom just above the cat's ears.
+        let frame = CGRect(x: card.minX + 344 + 10 - size.width, y: card.maxY - 20 - 10, width: size.width, height: size.height)
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
+    }
+
+    private func show(above card: CGRect) {
+        shown = true
+        place(above: card)
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
+    }
+
+    func hide() {
+        shown = false
+        NSAnimationContext.runAnimationGroup({ $0.duration = 0.15; panel.animator().alphaValue = 0 }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.shown else { return }
+                self.panel.orderOut(nil)
+            }
+        })
+    }
+}

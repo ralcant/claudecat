@@ -18,8 +18,8 @@ claudecat — a cat that keeps you company while Claude Code works
   claudecat quit                 stop the overlay
 
   claudecat install-hooks        add hooks to ~/.claude/settings.json (not needed with the plugin)
-  claudecat install-hooks --codex   add hooks to ~/.codex/hooks.json for Codex
-  claudecat uninstall-hooks [--codex]
+  claudecat install-hooks --agent codex   add hooks to ~/.codex/hooks.json for Codex
+  claudecat uninstall-hooks [--agent codex]
   claudecat hook                 what Claude Code runs; reads the hook payload on stdin
 """
 
@@ -63,7 +63,7 @@ func demo() {
         ("looking", .working, 1.2, .mouse(CGPoint(x: -400, y: 10)), { $0.activity = "Reading upload.ts"; $0.activityAt = Date() }),
         ("hunting", .working, 0.9, .hunt, { _ in }),
         ("grooming", .working, 1.6, .action(.groom, 3.4), { _ in }),
-        ("codex", .attention, 1.2, .none, { $0.agent = "codex"; $0.message = "Wants your OK: running npm run build" }),
+        ("codex", .working, 1.2, .none, { $0.agent = "codex"; $0.label = "website"; $0.activity = "Editing hero-section.tsx"; $0.activityAt = Date() }),
         ("paw", .working, 0.5, .action(.pawAway, 1.5), { _ in }),
         ("greeting", .working, 0.7, .action(.greet, 2.4), { $0.prompt = "add rate limiting to the upload endpoint"; $0.promptAt = Date() }),
         ("sleepy", .working, 70, .sleep, { _ in }),
@@ -105,13 +105,44 @@ func demo() {
         try? rep.representation(using: .png, properties: [:])?
             .write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(shot.name).png"))
     }
-    print("Wrote \(shots.count) PNGs to \(dir)")
+    // The details panel, with a mix of sessions.
+    let model = CatModel()
+    func rec(_ label: String, _ agent: String, _ mode: Mode, _ mins: Double, _ edit: (inout SessionRecord) -> Void) -> SessionRecord {
+        var r = SessionRecord(); r.label = label; r.agent = agent; r.mode = mode
+        r.started = Date().addingTimeInterval(-mins * 60); edit(&r); return r
+    }
+    model.sessions = [
+        rec("api", "claude", .attention, 4.2) { $0.message = "Claude needs your permission to use Bash" },
+        rec("website", "codex", .working, 1.4) { $0.activity = "Editing hero-section.tsx"; $0.activityAt = Date() },
+        rec("Refactor the billing webhooks and add retries", "claude", .working, 12.6) {
+            $0.prompt = "refactor the billing webhooks so failed deliveries retry with backoff, and add tests"
+        },
+    ]
+    let r = ImageRenderer(content: DetailsView(model: model, now: Date()).background(Color(hex: 0x6E7B8C)))
+    r.scale = 2
+    if let img = r.cgImage {
+        try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: dir).appendingPathComponent("details.png"))
+    }
+    print("Wrote \(shots.count + 1) PNGs to \(dir)")
 }
 
 // MARK: - CLI
 
 ensureDirs()
 let args = Array(CommandLine.arguments.dropFirst())
+
+/// `--agent <id>` (or the older `--codex`); Claude Code when absent.
+func agentArg() -> Agent {
+    if args.contains("--codex") { return agent("codex") }
+    if let i = args.firstIndex(of: "--agent"), i + 1 < args.count {
+        guard let a = allAgents.first(where: { $0.id == args[i + 1] }) else {
+            fail("Unknown agent “\(args[i + 1])”. Known: \(allAgents.map(\.id).joined(separator: ", ")).")
+        }
+        return a
+    }
+    return agent(nil)
+}
 let cmd = args.first ?? "help"
 
 switch cmd {
@@ -128,18 +159,18 @@ case "run":
         withExtendedLifetime(overlay) { app.run() }
     }
 
-case "hook": handleHook(agent: args.contains("--codex") ? "codex" : nil)
+case "hook": handleHook(agent: agentArg())
 case "open":
     // Open a session as if its card were clicked: by id, or the most recently active one.
     let want = args.dropFirst().first
     let sessions = liveSessions().filter { want == nil || $0.id == want }
     guard let r = sessions.max(by: { $0.updated < $1.updated }) else { fail("No matching session.") }
     MainActor.assumeIsolated { openSession(r) }
-case "show", "working", "attention", "done", "hide", "clear": handleHook(override: cmd)
+case "show", "working", "attention", "done", "hide", "clear": handleHook(agent: agentArg(), override: cmd)
 case "demo": demo()
 case "skin": skinCommand(Array(args.dropFirst()))
-case "install-hooks": editHooks(install: true, codex: args.contains("--codex"))
-case "uninstall-hooks": editHooks(install: false, codex: args.contains("--codex"))
+case "install-hooks": editHooks(install: true, agent: agentArg())
+case "uninstall-hooks": editHooks(install: false, agent: agentArg())
 
 case "quit":
     if let s = try? String(contentsOfFile: lockPath, encoding: .utf8),
