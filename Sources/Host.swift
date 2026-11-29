@@ -1,0 +1,92 @@
+// Where a session lives (which app, which terminal tab), so clicking the card can take you there.
+
+import AppKit
+import Darwin
+
+struct Host {
+    var pid: Int32?
+    var bundleID: String?
+    var tty: String?             // "/dev/ttys003" when the session runs in a terminal
+    var desktopSession: String?  // the Claude desktop app's own session id ("local_…")
+
+    /// Called from a hook process: walk up the process tree from Claude Code to the first
+    /// regular app (Terminal, iTerm2, VS Code, the Claude app…) and note the terminal, if any.
+    static func current() -> Host {
+        var host = Host()
+        if let id = ProcessInfo.processInfo.environment["CLAUDE_CODE_HOST_SESSION_ID"], id.hasPrefix("local_") {
+            host.desktopSession = id
+        }
+        var pid = getppid()
+        for _ in 0..<16 {
+            guard pid > 1 else { break }
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.stride)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { break }
+            if host.tty == nil, info.e_tdev != UInt32.max, let name = devname(dev_t(bitPattern: info.e_tdev), S_IFCHR) {
+                host.tty = "/dev/" + String(cString: name)
+            }
+            if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular {
+                host.pid = pid
+                host.bundleID = app.bundleIdentifier
+                break
+            }
+            pid = pid_t(info.pbi_ppid)
+        }
+        return host
+    }
+}
+
+/// Bring the session's app forward, and pick the exact session where the app allows it.
+@MainActor func openSession(_ r: SessionRecord) {
+    // The Claude desktop app opens a specific Code session from a link.
+    if let id = r.desktopSession, let url = URL(string: "claude://code/continue?session=\(id)") {
+        NSWorkspace.shared.open(url)
+        return
+    }
+    let app = r.hostPID.flatMap { NSRunningApplication(processIdentifier: $0) }
+        ?? r.hostApp.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
+    app?.activate()
+
+    // Terminal and iTerm2 can select the tab running the session by its tty.
+    guard let tty = r.tty, let bundle = r.hostApp ?? app?.bundleIdentifier else { return }
+    let script: String
+    switch bundle {
+    case "com.apple.Terminal":
+        script = """
+        tell application "Terminal"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    if tty of t is "\(tty)" then
+                        set selected of t to true
+                        set index of w to 1
+                        activate
+                        return
+                    end if
+                end repeat
+            end repeat
+        end tell
+        """
+    case "com.googlecode.iterm2":
+        script = """
+        tell application "iTerm2"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    repeat with s in sessions of t
+                        if tty of s is "\(tty)" then
+                            select w
+                            select t
+                            select s
+                            activate
+                            return
+                        end if
+                    end repeat
+                end repeat
+            end repeat
+        end tell
+        """
+    default:
+        return
+    }
+    var error: NSDictionary?
+    NSAppleScript(source: script)?.executeAndReturnError(&error)
+}

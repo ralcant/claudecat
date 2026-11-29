@@ -32,6 +32,14 @@ leans into your hand when you pet it, and does not like having its tail touched.
 The name is the session title if you've set one with `/rename`, otherwise the project folder.
 Claude Code doesn't pass its auto-generated session titles to hooks, so those can't be shown.
 
+**Click the card to jump to that session.** Drag it to move it.
+
+| Where the session runs | What a click does |
+|---|---|
+| Claude desktop app (Code tab) | Opens that exact session |
+| Terminal or iTerm2 | Brings the app forward and selects the tab running the session. The first time, macOS asks to allow controlling Terminal/iTerm2 |
+| VS Code, Cursor, other terminals | Brings the app forward (it can't pick the tab) |
+
 **Several sessions at once.** There is one cat. It shows the session that matters most: one
 waiting for you beats one that's working, and among equals the most recently active wins. The
 `+N` badge counts the other busy sessions. The cat leaves only when all of them are finished.
@@ -80,6 +88,7 @@ itself after 30 minutes with nothing to do.
 
 ```bash
 claudecat demo        # see every state once, with two fake sessions, no Claude needed
+claudecat open        # jump to the most recently active session, like clicking the card
 claudecat skin        # list skins and show the current one
 claudecat quit        # stop the overlay now
 ```
@@ -87,7 +96,8 @@ claudecat quit        # stop the overlay now
 With the plugin, `claudecat` is at `~/.claude/plugins/…/claudecat/bin/claudecat`; inside Claude
 Code you can also just ask Claude to run it. From source, it's `./bin/claudecat`.
 
-You can drag the card to move it for the current session.
+Click the card to go to its session; drag it to move it (it returns to the corner the next
+time it appears).
 
 ## The cat's behaviors
 
@@ -166,7 +176,7 @@ permissions. It plays two roles:
 ## Privacy
 
 Everything stays on your Mac. claudecat makes no network requests. Per session it keeps the
-project folder name, the first line of your latest prompt (up to 120 characters), and a short
+project folder name, which app and terminal tab it runs in, the first line of your latest prompt (up to 120 characters), and a short
 description of the current tool call, in `~/.claude-cat/sessions/`. Each file is deleted a few
 seconds after the session's turn ends, when the session closes, or after 6 hours at most.
 
@@ -209,6 +219,7 @@ claude plugin validate .
 |---|---|
 | `Sources/Hooks.swift` | Hook events to session state; tool calls to "Editing upload.ts" |
 | `Sources/State.swift` | Session files and starting the overlay |
+| `Sources/Host.swift` | Finding a session's app and terminal tab; opening it on click |
 | `Sources/Brain.swift` | Behavior: idle actions, petting, tail, hunting, dozing |
 | `Sources/Draw.swift` | The cat drawing |
 | `Sources/Overlay.swift` | The panel and card |

@@ -278,6 +278,24 @@ final class TrackingView: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override var isFlipped: Bool { true }
 
+    // Clicks: a click opens the session; a drag moves the card.
+    private var dragged = false
+    private var down: NSEvent?
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) { dragged = false; down = event }
+    override func mouseDragged(with event: NSEvent) {
+        guard !dragged, let down else { return }
+        let a = down.locationInWindow, b = event.locationInWindow
+        guard hypot(b.x - a.x, b.y - a.y) > 3 else { return }   // small wobbles still count as a click
+        dragged = true
+        window?.performDrag(with: down)
+    }
+    override func mouseUp(with event: NSEvent) {
+        guard !dragged else { return }
+        MainActor.assumeIsolated { openSession(model.session) }
+    }
+
     override func mouseMoved(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
         MainActor.assumeIsolated { model.pointer(at: p) }
@@ -304,7 +322,6 @@ final class TrackingView: NSView {
         panel.hasShadow = false
         panel.level = .floating
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
         panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = TrackingView(model: model)

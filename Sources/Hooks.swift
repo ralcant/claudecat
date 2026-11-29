@@ -56,6 +56,12 @@ func handleHook(override: String? = nil) {
         ?? (p["cwd"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent }
         ?? existing?.label ?? "Claude"
 
+    func attachHost(_ r: inout SessionRecord) {
+        guard r.hostApp == nil && r.desktopSession == nil else { return }
+        let h = Host.current()
+        r.hostPID = h.pid; r.hostApp = h.bundleID; r.tty = h.tty; r.desktopSession = h.desktopSession
+    }
+
     switch event {
     case "UserPromptSubmit":
         var r = SessionRecord()
@@ -63,7 +69,11 @@ func handleHook(override: String? = nil) {
         r.label = label
         r.prompt = oneLine(p["prompt"] as? String)
         r.promptAt = now
-        if let e = existing, e.mode != .done { r.started = e.started }
+        if let e = existing {
+            if e.mode != .done { r.started = e.started }
+            r.hostPID = e.hostPID; r.hostApp = e.hostApp; r.tty = e.tty; r.desktopSession = e.desktopSession
+        }
+        attachHost(&r)
         writeRecord(r, url)
         ensureDaemon()
 
@@ -79,6 +89,7 @@ func handleHook(override: String? = nil) {
         if r.mode == .done { r.started = now }
         r.waitingTool = nil
         if event == "PreToolUse" { r.lastTool = toolID }
+        attachHost(&r)
         r.mode = .working
         r.label = label
         r.message = nil

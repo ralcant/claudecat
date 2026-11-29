@@ -14,6 +14,7 @@ claudecat — a cat that keeps you company while Claude Code works
   claudecat demo                 walk through every state once
   claudecat skin [name|file]     list skins, or switch (built-in name, .json, or .zip)
   claudecat snapshot [dir]       render the current skin's poses to PNGs
+  claudecat open [session-id]    jump to a session, like clicking the card
   claudecat quit                 stop the overlay
 
   claudecat install-hooks        add hooks to ~/.claude/settings.json (not needed with the plugin)
@@ -126,6 +127,12 @@ case "run":
     }
 
 case "hook": handleHook()
+case "open":
+    // Open a session as if its card were clicked: by id, or the most recently active one.
+    let want = args.dropFirst().first
+    let sessions = liveSessions().filter { want == nil || $0.id == want }
+    guard let r = sessions.max(by: { $0.updated < $1.updated }) else { fail("No matching session.") }
+    MainActor.assumeIsolated { openSession(r) }
 case "show", "working", "attention", "done", "hide", "clear": handleHook(override: cmd)
 case "demo": demo()
 case "skin": skinCommand(Array(args.dropFirst()))

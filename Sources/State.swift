@@ -23,6 +23,10 @@ struct SessionRecord: Codable {
     var message: String?          // why Claude needs you
     var lastTool: String?         // tool_use_id of the latest PreToolUse
     var waitingTool: String?      // the tool Claude is asking permission for
+    var hostPID: Int32?           // the app the session runs in, for "click to open"
+    var hostApp: String?
+    var tty: String?
+    var desktopSession: String?
     var started = Date()
     var updated = Date()
 }
