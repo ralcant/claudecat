@@ -132,7 +132,7 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 
 .details.tip { width: 280px; padding: 10px 14px; border-radius: 12px; }
 .details.tip .name { margin-bottom: 3px; }
 .details .foot { font: 600 10.5px var(--body); color: rgba(255,244,234,.38); padding: 4px 18px 10px; }
-.status .more { cursor: default; }
+.status .more { cursor: pointer; }
 .heart { position: absolute; color: #FF7A90; font-size: 14px; pointer-events: none; animation: rise 1.5s ease-out forwards; }
 @keyframes rise { to { transform: translate(var(--dx), -42px) scale(1.5); opacity: 0; } }
 
@@ -149,9 +149,10 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 
 
 /* ---------- gallery ---------- */
 .gallery-head p { color: var(--muted); }
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, calc(50% - 7px)), 1fr)); gap: 14px; }
 .tile { display: grid; grid-template-rows: auto 1fr; background: var(--surface); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; min-width: 0; }
 .tile canvas { display: block; width: 100%; height: auto; aspect-ratio: 140 / 130; max-width: 100%; background: var(--tile); }
+@media (max-width: 480px) { .tile .meta { padding: 8px 10px 12px; } .tile .parts { font-size: .8rem; } }
 .tile .meta { padding: 10px 14px 14px; display: grid; gap: 4px; align-content: start; }
 .tile h3 { margin: 0; font: 800 1rem/1.25 var(--body); }
 .tile .when { font: 700 .72rem var(--body); text-transform: uppercase; letter-spacing: .06em; color: var(--clay); }
@@ -161,7 +162,7 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; }
 .cols > section { min-width: 0; }
 .code { position: relative; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
-.code pre { margin: 0; font: 13.5px/1.7 var(--mono); }
+.code pre { margin: 0; font: 13.5px/1.7 var(--mono); padding-right: 56px; }
 .copy { position: absolute; top: 8px; right: 8px; font: 700 12px var(--body); color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; }
 p { margin: 0 0 10px; max-width: 65ch; }
 .tbl { overflow-x: auto; }
@@ -730,7 +731,15 @@ function drawCatShapes(c, p, L) {
 
 /* ---- stage scaling ---- */
 const box = document.getElementById('box'), stage = document.getElementById('stage');
-function fit() { const s = box.clientWidth / 960; stage.style.transform = `scale(${s})`; box.style.height = 600 * s + 'px'; }
+// On narrow screens the whole desktop would shrink until the cat is unreadable, so zoom into the
+// bottom-right corner where the cat lives (with part of the terminal still in view).
+function fit() {
+  const w = box.clientWidth;
+  const crop = w < 640 ? { x: 540, y: 236, w: 420, h: 364 } : { x: 0, y: 0, w: 960, h: 600 };
+  const s = w / crop.w;
+  stage.style.transform = `scale(${s}) translate(${-crop.x}px, ${-crop.y}px)`;
+  box.style.height = crop.h * s + 'px';
+}
 new ResizeObserver(fit).observe(box); fit();
 
 /* ---- sessions and state ---- */
@@ -857,6 +866,12 @@ function openTip() {
 }
 for (const el of [$('title'), $('sub')]) { el.addEventListener('pointerenter', openTip); el.addEventListener('pointerleave', closeDetails); }
 function closeDetails() { clearTimeout(hoverTimer); hoverTimer = null; leaveTimer = setTimeout(() => detailsEl.classList.remove('open'), 300); }
+// Touch screens have no hover: tapping the +1 opens and closes the list.
+$('more').addEventListener('click', e => {
+  e.stopPropagation();
+  if (detailsEl.classList.contains('open') && !tipMode) { detailsEl.classList.remove('open'); return; }
+  tipMode = false; detailsEl.classList.remove('tip'); renderDetails(); detailsEl.classList.add('open');
+});
 for (const el of [$('more'), detailsEl]) { el.addEventListener('pointerenter', openDetails); el.addEventListener('pointerleave', closeDetails); }
 setInterval(() => { if (detailsEl.classList.contains('open') && !tipMode) renderDetails(); if (!visible) detailsEl.classList.remove('open'); }, 1000);
 
