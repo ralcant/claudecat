@@ -2,7 +2,7 @@
   "name": "Patches",
   "pattern": "solid",
   "colors": {
-    "fur": "#D9924E",
+    "fur": "#F7F3EE",
     "cream": "#F7F3EE",
     "paws": "#F7F3EE",
     "ears": "#E8B0A6",
@@ -10,12 +10,67 @@
     "eyes": "#B8A24A",
     "outline": "#3B2519"
   },
+  "patches": [
+    {
+      "spot": "forehead-left",
+      "color": "#D9924E"
+    },
+    {
+      "spot": "eye-right",
+      "color": "#2A2522"
+    },
+    {
+      "spot": "ear-left",
+      "color": "#D9924E"
+    },
+    {
+      "spot": "ear-right",
+      "color": "#2A2522"
+    },
+    {
+      "spot": "back-left",
+      "color": "#2A2522"
+    },
+    {
+      "spot": "flank-left",
+      "color": "#D9924E"
+    },
+    {
+      "spot": "tail",
+      "color": "#2A2522"
+    },
+    {
+      "spot": "tail-tip",
+      "color": "#D9924E"
+    }
+  ],
   "text": {
-    "working": ["This box is mine now.", "Managing the project.", "Sitting in the cardboard.", "Delegating to Claude.", "Running the show."],
+    "working": [
+      "This box is mine now.",
+      "Managing the project.",
+      "Sitting in the cardboard.",
+      "Delegating to Claude.",
+      "Running the show."
+    ],
     "needsYou": "The boss needs a word.",
-    "done": ["Approved by management.", "Box-certified.", "Good work, team."],
-    "petting": ["You may continue.", "Excellent service.", "prrr, boss purr"],
-    "annoyed": ["You're fired.", "Not the tail!", "Who authorized this?"],
-    "sleepy": ["Box nap in progress.", "Do not disturb the box."]
+    "done": [
+      "Approved by management.",
+      "Box-certified.",
+      "Good work, team."
+    ],
+    "petting": [
+      "You may continue.",
+      "Excellent service.",
+      "prrr, boss purr"
+    ],
+    "annoyed": [
+      "You're fired.",
+      "Not the tail!",
+      "Who authorized this?"
+    ],
+    "sleepy": [
+      "Box nap in progress.",
+      "Do not disturb the box."
+    ]
   }
 }

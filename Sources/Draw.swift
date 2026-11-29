@@ -35,12 +35,31 @@ func touchesTail(_ p: CGPoint, _ pose: Pose) -> Bool {
     return false
 }
 
+/// Dark coats get a soft light glow around the silhouette so they stand out on the dark card
+/// without washing out their outline.
 func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
+    guard look.dark else { return drawCatShapes(&base, pose, look) }
+    // The cat is flattened into an inner layer first, so the glow follows its outer silhouette
+    // instead of every line inside it.
+    base.drawLayer { outer in
+        outer.addFilter(.shadow(color: .white.opacity(0.38), radius: 2.5))
+        outer.drawLayer { inner in drawCatShapes(&inner, pose, look) }
+    }
+}
+
+private func drawCatShapes(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
     var ctx = base
     ctx.translateBy(x: pose.bodyX, y: 0)
     let ink = GraphicsContext.Shading.color(look.ink)
     let stripe = GraphicsContext.Shading.color(look.stripe)
     let outline = StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
+    /// Patches: ellipses (center x, y, radius x, y) in the context's own coordinates, clipped by it.
+    func patch(_ ctx: inout GraphicsContext, _ spots: [String: (CGFloat, CGFloat, CGFloat, CGFloat)]) {
+        for (spot, e) in spots {
+            guard let color = look.patches[spot] else { continue }
+            ctx.fill(Path(ellipseIn: CGRect(x: e.0 - e.2, y: e.1 - e.3, width: e.2 * 2, height: e.3 * 2)), with: .color(color))
+        }
+    }
     func stroke(_ ctx: inout GraphicsContext, _ pts: [CGPoint], ctrl: CGPoint? = nil, width: CGFloat = 2.3) {
         guard look.stripes else { return }
         var p = Path()
@@ -56,13 +75,13 @@ func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
         tail.move(to: CGPoint(x: 98, y: 108))
         tail.addCurve(to: tip, control1: c1, control2: c2)
         ctx.stroke(tail, with: ink, style: StrokeStyle(lineWidth: tailWidth + 4.6, lineCap: .round))
-        ctx.stroke(tail, with: .color(look.fur), style: StrokeStyle(lineWidth: tailWidth, lineCap: .round))
+        ctx.stroke(tail, with: .color(look.patches["tail"] ?? look.fur), style: StrokeStyle(lineWidth: tailWidth, lineCap: .round))
         if look.stripes {
             ctx.stroke(tail, with: stripe, style: StrokeStyle(lineWidth: tailWidth, lineCap: .butt, dash: [4, 6], dashPhase: -14))
         }
         let r = tailWidth / 2
         ctx.fill(Path(ellipseIn: CGRect(x: tip.x - r, y: tip.y - r, width: r * 2, height: r * 2)),
-                 with: look.stripes ? stripe : .color(look.fur))
+                 with: look.patches["tail-tip"].map { .color($0) } ?? (look.stripes ? stripe : .color(look.patches["tail"] ?? look.fur)))
     }
     if k < 0.5 { drawTail(&ctx) }
 
@@ -76,6 +95,8 @@ func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
     ctx.fill(body, with: .color(look.fur))
     var flank = ctx
     flank.clip(to: body)
+    patch(&flank, ["back-left": (36, 80, 20, 15), "back-right": (104, 80, 20, 15),
+                   "flank-left": (30, 98, 11, 8), "flank-right": (104, 92, 12, 16)])
     for y in [80.0, 91.0, 102.0] { // mackerel stripes down each side
         for m in [-1.0, 1.0] {
             stroke(&flank, [CGPoint(x: 70 + m * 44, y: y - 2), CGPoint(x: 70 + m * 27, y: y + 4)],
@@ -127,7 +148,7 @@ func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
         outer.addQuadCurve(to: CGPoint(x: m * 4.5, y: -19), control: CGPoint(x: m * 8, y: -24))
         outer.addLine(to: CGPoint(x: m * -14, y: 0))
         outer.closeSubpath()
-        ear.fill(outer, with: .color(look.fur))
+        ear.fill(outer, with: .color(look.patches[m < 0 ? "ear-left" : "ear-right"] ?? look.fur))
         ear.stroke(outer, with: ink, style: outline)
         var inner = Path()
         inner.move(to: CGPoint(x: m * 11, y: 6))
@@ -147,6 +168,8 @@ func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
     head.fill(face, with: .color(look.fur))
     var skin = head
     skin.clip(to: face)
+    patch(&skin, ["forehead-left": (-16, -15, 19, 14), "forehead-right": (16, -15, 19, 14),
+                  "eye-left": (-20, -7, 16, 17), "eye-right": (20, -7, 16, 17), "crown": (0, -25, 22, 10)])
     // Forehead "M", crown and cheek stripes.
     stroke(&skin, [CGPoint(x: -10, y: -11), CGPoint(x: -7, y: -21), CGPoint(x: 0, y: -13), CGPoint(x: 7, y: -21), CGPoint(x: 10, y: -11)])
     for (x0, x1) in [(-4.5, -3.5), (0.0, 0.0), (4.5, 3.5)] {
@@ -159,7 +182,10 @@ func drawCat(_ base: inout GraphicsContext, _ pose: Pose, _ look: Look) {
     // Light muzzle, chin and "spectacles" around the eyes.
     for m in [-1.0, 1.0] {
         skin.fill(Path(ellipseIn: CGRect(x: m * 5.5 - 7.5, y: 7.5, width: 15, height: 11)), with: .color(look.cream))
-        skin.fill(Path(ellipseIn: CGRect(x: m * 14 - 8.5, y: -6.5, width: 17, height: 15)), with: .color(look.cream.opacity(0.55)))
+        // The light ring around the eyes is a tabby marking; on other coats it reads as grey blotches.
+        if look.stripes, look.patches[m < 0 ? "eye-left" : "eye-right"] == nil {
+            skin.fill(Path(ellipseIn: CGRect(x: m * 14 - 8.5, y: -6.5, width: 17, height: 15)), with: .color(look.cream.opacity(0.55)))
+        }
     }
     skin.fill(Path(ellipseIn: CGRect(x: -5.5, y: 15, width: 11, height: 8)), with: .color(look.cream))
     head.stroke(face, with: ink, style: outline)

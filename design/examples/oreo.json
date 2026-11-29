@@ -5,18 +5,39 @@
     "fur": "#1E1C1D",
     "cream": "#F3F1EE",
     "paws": "#F3F1EE",
-    "ears": "#6B5A5C",
+    "ears": "#8A6F70",
     "nose": "#2A2627",
     "eyes": "#BDBF7A",
-    "outline": "#6B625B",
+    "outline": "#0E0C0C",
     "whiskers": "#FFFFFF"
   },
   "text": {
-    "working": ["Reviewing the minutes.", "Proceeding with dignity.", "One moment, please.", "Attending to the matter.", "In formal session."],
+    "working": [
+      "Reviewing the minutes.",
+      "Proceeding with dignity.",
+      "One moment, please.",
+      "Attending to the matter.",
+      "In formal session."
+    ],
     "needsYou": "Your signature is required.",
-    "done": ["The matter is concluded.", "Adjourned.", "Most satisfactory."],
-    "petting": ["This is permitted.", "Splendid. Continue.", "A refined purr."],
-    "annoyed": ["How uncivilized.", "Unhand the tail.", "I must object."],
-    "sleepy": ["A brief recess.", "Resting my eyes, formally."]
+    "done": [
+      "The matter is concluded.",
+      "Adjourned.",
+      "Most satisfactory."
+    ],
+    "petting": [
+      "This is permitted.",
+      "Splendid. Continue.",
+      "A refined purr."
+    ],
+    "annoyed": [
+      "How uncivilized.",
+      "Unhand the tail.",
+      "I must object."
+    ],
+    "sleepy": [
+      "A brief recess.",
+      "Resting my eyes, formally."
+    ]
   }
 }

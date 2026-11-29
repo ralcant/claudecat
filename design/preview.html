@@ -122,10 +122,6 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 
 .example .avatar { background: var(--tile); border-radius: 12px; padding: 10px 8px 12px; display: grid; justify-items: center; gap: 4px; }
 .example .avatar canvas { width: 160px; height: auto; aspect-ratio: 140 / 130; max-width: 100%; }
 .example .avatar .say { font: 600 12px/1.3 var(--body); color: rgba(255,244,234,.75); text-align: center; min-height: 2.6em; }
-.avatar-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.avatar-pair .avatar canvas { width: 100%; }
-.avatar.proto { box-shadow: inset 0 0 0 1.5px var(--clay); }
-.example:has(.avatar-pair) { grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 300px); }
 .swatches { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .swatches span { width: 18px; height: 18px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
 @media (max-width: 760px) { .example { grid-template-columns: 1fr; } .example img { height: 260px; } }
@@ -309,7 +305,7 @@ Rules:
         <div>
           <h3 id="name-oreo">Oreo</h3>
           <p class="note">Personality given in the prompt: <em>dignified and a bit formal</em>.</p>
-          <p class="note">A tuxedo: solid black with white bib and paws. Following the rule for very dark cats, the outline is a lighter brown-grey so Oreo stays visible on the dark card.</p>
+          <p class="note">A tuxedo: solid black with white bib and paws. Because the coat is so dark, claudecat adds a soft light glow around the silhouette so Oreo stands out on the dark card.</p>
           <div class="swatches" id="sw-oreo"></div>
           <details><summary>Show the JSON Claude returned</summary><pre class="json" id="json-oreo">Loading…</pre></details>
         </div>
@@ -337,14 +333,11 @@ Rules:
         <div>
           <h3 id="name-patches">Patches</h3>
           <p class="note">Personality given in the prompt: <em>bossy, loves boxes</em>.</p>
-          <p class="note">The format’s limit: a calico’s black patches can’t be drawn, so the skin picks the closest colors (orange coat, white bib and paws). Patches comes out orange-and-white.</p>
+          <p class="note">A calico: a white coat with <code>patches</code> in orange (forehead, left ear, flank, tail tip) and black (around the right eye, right ear, back, tail), each in one of the named spots.</p>
           <div class="swatches" id="sw-patches"></div>
           <details><summary>Show the JSON Claude returned</summary><pre class="json" id="json-patches">Loading…</pre></details>
         </div>
-        <div class="avatar-pair">
-          <div class="avatar"><canvas id="cv-patches" width="280" height="260" aria-label="Patches as a claudecat today"></canvas><div class="say">Today</div></div>
-          <div class="avatar proto"><canvas id="cv-patches-proto" width="280" height="260" aria-label="Patches with calico patches, prototype"></canvas><div class="say">With patches (prototype)</div></div>
-        </div>
+        <div class="avatar"><canvas id="cv-patches" width="280" height="260" aria-label="Patches as a claudecat"></canvas><div class="say" id="say-patches"></div></div>
       </article>
     </div>
   </section>
@@ -379,7 +372,13 @@ const SKINS = {
   tabby: { name: 'Tabby', stripes: true, fur: '#A48C70', stripe: '#4E4034', cream: '#EAE0D0', paw: '#B8A387', ear: '#E3AA9B', nose: '#CC8270', iris: '#C9BE5E', ink: '#2B221B' },
   ginger: { name: 'Ginger', stripes: true, fur: '#E9A46A', stripe: '#B8662F', cream: '#FBE7D2', paw: '#F1BC8C', ear: '#F2A9A0', nose: '#E58C86', iris: '#9CC36A', ink: '#3B2519' },
   tuxedo: { name: 'Tuxedo', stripes: false, fur: '#2A2626', stripe: '#2A2626', cream: '#F4F1EC', paw: '#F4F1EC', ear: '#D99A92', nose: '#D9908A', iris: '#A9C95A', ink: '#0E0C0C' },
-  void: { name: 'Void', stripes: false, fur: '#26221F', stripe: '#26221F', cream: '#322D29', paw: '#2E2925', ear: '#6E4A47', nose: '#4A3A38', iris: '#E8B83A', ink: '#6B625B' },
+  void: { name: 'Void', stripes: false, fur: '#26221F', stripe: '#26221F', cream: '#26221F', paw: '#26221F', ear: '#6E4A47', nose: '#4A3A38', iris: '#E8B83A', ink: '#0E0C0B' },
+  calico: { name: 'Calico', stripes: false, fur: '#F7F3EE', stripe: '#F7F3EE', cream: '#F7F3EE', paw: '#F7F3EE', ear: '#E8B0A6', nose: '#E6A4A4', iris: '#B8A24A', ink: '#3B2519',
+    patches: { 'forehead-left': '#D9924E', 'eye-right': '#2A2522', 'ear-left': '#D9924E', 'ear-right': '#2A2522', 'back-left': '#2A2522', 'flank-left': '#D9924E', 'flank-right': '#D9924E', tail: '#2A2522', 'tail-tip': '#D9924E' } },
+  tortie: { name: 'Tortie', stripes: false, fur: '#2B2320', stripe: '#2B2320', cream: '#2B2320', paw: '#2B2320', ear: '#8A5E52', nose: '#5A3E36', iris: '#D9A23A', ink: '#110D0B',
+    patches: { 'forehead-right': '#B8642E', 'eye-left': '#8E4A22', 'ear-right': '#B8642E', 'back-right': '#B8642E', 'flank-left': '#8E4A22', 'tail-tip': '#B8642E' } },
+  cow: { name: 'Cow', stripes: false, fur: '#F4F2EF', stripe: '#F4F2EF', cream: '#F4F2EF', paw: '#F4F2EF', ear: '#E3AFA6', nose: '#E3A3A0', iris: '#9CC36A', ink: '#2A2626',
+    patches: { 'eye-left': '#211E1E', 'ear-left': '#211E1E', crown: '#211E1E', 'back-right': '#211E1E', 'flank-left': '#211E1E', 'tail-tip': '#211E1E' } },
   grey: { name: 'Grey', stripes: false, fur: '#8E949C', stripe: '#8E949C', cream: '#C3C8CE', paw: '#A5AAB1', ear: '#C9A4A0', nose: '#9C8A8E', iris: '#8DC07A', ink: '#23262A' },
 };
 const WORDS = {
@@ -565,19 +564,40 @@ function touchesTail(pt, p) {
   }
   return false;
 }
+// Dark coats get a soft light glow around the silhouette: draw the cat on its own canvas,
+// then copy it over with a shadow so the glow follows the outline, not every inner line.
+const isDark = hex => { const v = parseInt(hex.slice(1), 16), [r, g, b] = [v >> 16 & 255, v >> 8 & 255, v & 255].map(x => x / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.22; };
+const offscreen = new WeakMap();
 function drawCat(c, p, L) {
+  if (!isDark(L.fur)) return drawCatShapes(c, p, L);
+  let off = offscreen.get(c.canvas);
+  if (!off || off.width !== c.canvas.width) { off = document.createElement('canvas'); off.width = c.canvas.width; off.height = c.canvas.height; offscreen.set(c.canvas, off); }
+  const o = off.getContext('2d');
+  o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, off.width, off.height); o.setTransform(c.getTransform());
+  drawCatShapes(o, p, L);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+  c.shadowColor = 'rgba(255,255,255,.38)'; c.shadowBlur = 5 * (c.getTransform().a || 1);
+  c.drawImage(off, 0, 0); c.restore();
+}
+function drawCatShapes(c, p, L) {
   const stripe = (pts, w, ctrl) => { if (L.stripes) line(c, pts, L.stripe, w ?? 2.3, ctrl); };
   const blush = '#F0A0A0';
   c.save(); c.translate(p.bodyX, 0);
   c.lineCap = 'round'; c.lineJoin = 'round';
 
-  const patches = on => { for (const q of L.patches ?? []) if (q.on === on) { ell(c, q.x, q.y, q.rx, q.ry); c.fillStyle = q.color; c.fill(); } };
+  // Patches: named spots (left/right as you look at the cat) drawn as ellipses inside the face or body.
+  const SPOTS = { face: { 'forehead-left': [-16, -15, 19, 14], 'forehead-right': [16, -15, 19, 14], 'eye-left': [-20, -7, 16, 17],
+                          'eye-right': [20, -7, 16, 17], crown: [0, -25, 22, 10] },
+                  body: { 'back-left': [36, 80, 20, 15], 'back-right': [104, 80, 20, 15], 'flank-left': [30, 98, 11, 8], 'flank-right': [104, 92, 12, 16] } };
+  const P = L.patches ?? {};
+  const patches = on => { for (const [spot, [x, y, rx, ry]] of Object.entries(SPOTS[on])) if (P[spot]) { ell(c, x, y, rx, ry); c.fillStyle = P[spot]; c.fill(); } };
   const [c1, c2, tip, tw] = tailCurve(p);
   const drawTail = () => {
     c.beginPath(); c.moveTo(98, 108); c.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], tip[0], tip[1]);
-    c.strokeStyle = L.ink; c.lineWidth = tw + 4.6; c.stroke(); c.strokeStyle = L.tailFur ?? L.fur; c.lineWidth = tw; c.stroke();
+    c.strokeStyle = L.ink; c.lineWidth = tw + 4.6; c.stroke(); c.strokeStyle = P.tail ?? L.fur; c.lineWidth = tw; c.stroke();
     if (L.stripes) { c.save(); c.lineCap = 'butt'; c.setLineDash([4, 6]); c.lineDashOffset = -14; c.strokeStyle = L.stripe; c.stroke(); c.restore(); }
-    ell(c, tip[0], tip[1], tw / 2, tw / 2); c.fillStyle = L.tipFur ?? (L.stripes ? L.stripe : L.tailFur ?? L.fur); c.fill();
+    ell(c, tip[0], tip[1], tw / 2, tw / 2); c.fillStyle = P['tail-tip'] ?? (L.stripes ? L.stripe : P.tail ?? L.fur); c.fill();
   };
   if (p.tailTuck < 0.5) drawTail();
 
@@ -613,7 +633,7 @@ function drawCat(c, p, L) {
   for (const m of [-1, 1]) {
     c.save(); c.translate(m * 20, -21); c.rotate((m < 0 ? -p.earL : p.earR) * Math.PI / 180);
     c.beginPath(); c.moveTo(m * 16, 12); c.lineTo(m * 10, -18); c.quadraticCurveTo(m * 8, -24, m * 4.5, -19); c.lineTo(m * -14, 0); c.closePath();
-    c.fillStyle = L.earFur?.[m] ?? L.fur; c.fill(); c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke();
+    c.fillStyle = P[m < 0 ? 'ear-left' : 'ear-right'] ?? L.fur; c.fill(); c.strokeStyle = L.ink; c.lineWidth = 2.3; c.stroke();
     c.beginPath(); c.moveTo(m * 11, 6); c.lineTo(m * 8.5, -12); c.lineTo(m * -6, 0); c.closePath(); c.fillStyle = L.ear; c.fill();
     c.globalAlpha = 0.85;
     for (let k = 0; k < 3; k++) line(c, [[m * (3 + k * 2.5), 4], [m * (5 + k * 2), -4 - k * 1.5]], L.cream, 1);
@@ -629,7 +649,7 @@ function drawCat(c, p, L) {
   for (const m of [-1, 1]) { stripe([[m * 22, 3], [m * 38, -2]], 2.2, [m * 30, 3]); stripe([[m * 24, 9], [m * 38, 7]], 2.2, [m * 31, 10]); }
   for (const m of [-1, 1]) {
     ell(c, m * 5.5, 13, 7.5, 5.5); c.fillStyle = L.cream; c.fill();
-    c.globalAlpha = 0.55; ell(c, m * 14, 1, 8.5, 7.5); c.fill(); c.globalAlpha = 1;
+    if (L.stripes && !P[m < 0 ? 'eye-left' : 'eye-right']) { c.globalAlpha = 0.55; ell(c, m * 14, 1, 8.5, 7.5); c.fill(); c.globalAlpha = 1; }
   }
   ell(c, 0, 19, 5.5, 4); c.fillStyle = L.cream; c.fill();
   c.restore();
@@ -963,26 +983,16 @@ function stepTile(tile, t) {
 /* ---- photo to skin examples: load each JSON and draw the cat it describes ---- */
 const EXAMPLES = ['mango', 'oreo', 'smokey', 'patches'].map(stem => ({ stem, brain: makeBrain(true), look: null, lines: [] }));
 const toLook = j => ({ name: j.name, stripes: j.pattern !== 'solid', fur: j.colors.fur, stripe: j.colors.stripe ?? j.colors.fur,
-  cream: j.colors.cream, paw: j.colors.paws ?? j.colors.fur, ear: j.colors.ears, nose: j.colors.nose, iris: j.colors.eyes, ink: j.colors.outline ?? '#2B221B' });
+  cream: j.colors.cream, paw: j.colors.paws ?? j.colors.fur, ear: j.colors.ears, nose: j.colors.nose, iris: j.colors.eyes, ink: j.colors.outline ?? '#2B221B',
+  patches: Object.fromEntries((j.patches ?? []).map(q => [q.spot, q.color])) });
 for (const ex of EXAMPLES) {
   fetch(`examples/${ex.stem}.json`).then(r => r.json()).then(j => {
     ex.look = toLook(j); ex.lines = j.text.working;
     $('json-' + ex.stem).textContent = JSON.stringify(j, null, 2);
-    $('sw-' + ex.stem).innerHTML = Object.entries(j.colors).map(([k, v]) => `<span title="${k} ${v}" style="background:${v}"></span>`).join('');
+    $('sw-' + ex.stem).innerHTML = [...Object.entries(j.colors), ...(j.patches ?? []).map(q => ['patch ' + q.spot, q.color])]
+      .map(([k, v]) => `<span title="${k} ${v}" style="background:${v}"></span>`).join('');
   }).catch(() => { $('json-' + ex.stem).textContent = 'Couldn\'t load examples/' + ex.stem + '.json'; });
 }
-// Prototype: the Patches calico drawn with patches over a white coat (not in the Mac app yet).
-const PATCHES_PROTO = { name: 'Patches', stripes: false, fur: '#F7F3EE', stripe: '#F7F3EE', cream: '#F7F3EE', paw: '#F7F3EE',
-  ear: '#E8B0A6', nose: '#E6A4A4', iris: '#B8A24A', ink: '#3B2519',
-  earFur: { '-1': '#D9924E', '1': '#2A2522' }, tailFur: '#2A2522', tipFur: '#D9924E',
-  patches: [
-    { on: 'face', x: -16, y: -15, rx: 19, ry: 14, color: '#D9924E' },
-    { on: 'face', x: 20, y: -7, rx: 16, ry: 17, color: '#2A2522' },
-    { on: 'body', x: 36, y: 80, rx: 20, ry: 15, color: '#2A2522' },
-    { on: 'body', x: 30, y: 98, rx: 11, ry: 8, color: '#D9924E' },
-    { on: 'body', x: 104, y: 92, rx: 12, ry: 16, color: '#D9924E' },
-  ] };
-EXAMPLES.push({ stem: 'patches-proto', brain: makeBrain(true), look: PATCHES_PROTO, lines: [] });
 const exObserver = new IntersectionObserver(es => es.forEach(e => { const ex = EXAMPLES.find(x => 'cv-' + x.stem === e.target.id); if (ex) ex.onScreen = e.isIntersecting; }));
 EXAMPLES.forEach(ex => { ex.ctx = $('cv-' + ex.stem).getContext('2d'); ex.onScreen = true; exObserver.observe($('cv-' + ex.stem)); });
 function stepExamples(t) {

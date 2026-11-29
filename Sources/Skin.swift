@@ -9,6 +9,12 @@ struct SkinFile: Codable {
     var name: String?
     var pattern: String?              // "tabby" (stripes) or "solid"
     var colors: Colors?
+    var patches: [Patch]?             // colored patches (calico, tortie, cow…), on top of the coat
+
+    struct Patch: Codable {
+        var spot: String              // one of `patchSpots`, as seen when facing the cat
+        var color: String
+    }
     var text: Words?
 
     struct Colors: Codable {
@@ -28,6 +34,8 @@ struct SkinFile: Codable {
 struct Look {
     var fur, stripe, cream, paw, earInner, nose, iris, irisRim, ink, whisker: Color
     var stripes: Bool
+    var patches: [String: Color] = [:]    // spot → color
+    var dark = false                      // coat dark enough to need a glow on the dark card
     let pupil = Color(hex: 0x17120E)
     let blush = Color(hex: 0xF0A0A0)
 }
@@ -69,6 +77,12 @@ struct Skin {
         look.ink = col(c?.outline, look.ink)
         look.whisker = col(c?.whiskers, look.whisker)
         look.stripes = (file.pattern ?? "tabby") != "solid"
+        if let hex = c?.fur, let rgb = Color(hexString: hex).flatMap({ NSColor($0).usingColorSpace(.sRGB) }) {
+            look.dark = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent < 0.22
+        }
+        for p in file.patches ?? [] where patchSpots.contains(p.spot) {
+            if let c = Color(hexString: p.color) { look.patches[p.spot] = c }
+        }
         self.look = look
         self.name = file.name ?? "Tabby"
         let w = file.text
@@ -115,6 +129,14 @@ extension Color {
     }
 }
 
+/// Where patches can go. Left and right are as you look at the cat, the way it appears in a photo.
+let patchSpots = [
+    "forehead-left", "forehead-right", "eye-left", "eye-right", "crown",
+    "ear-left", "ear-right",
+    "back-left", "back-right", "flank-left", "flank-right",
+    "tail", "tail-tip",
+]
+
 // MARK: - Built-in skins
 
 let builtinSkinJSON: [String: String] = [
@@ -135,9 +157,37 @@ let builtinSkinJSON: [String: String] = [
     """#,
     "void": #"""
     {"name": "Void", "pattern": "solid",
-     "colors": {"fur": "#26221F", "cream": "#322D29", "paws": "#2E2925", "ears": "#6E4A47",
-                "nose": "#4A3A38", "eyes": "#E8B83A", "outline": "#6B625B"},
+     "colors": {"fur": "#26221F", "cream": "#26221F", "paws": "#26221F", "ears": "#6E4A47",
+                "nose": "#4A3A38", "eyes": "#E8B83A", "outline": "#0E0C0B"},
      "text": {"done": ["The void approves.", "Done. Back into the shadows."]}}
+    """#,
+    "calico": #"""
+    {"name": "Calico", "pattern": "solid",
+     "colors": {"fur": "#F7F3EE", "cream": "#F7F3EE", "paws": "#F7F3EE", "ears": "#E8B0A6",
+                "nose": "#E6A4A4", "eyes": "#B8A24A", "outline": "#3B2519"},
+     "patches": [{"spot": "forehead-left", "color": "#D9924E"}, {"spot": "eye-right", "color": "#2A2522"},
+                 {"spot": "ear-left", "color": "#D9924E"}, {"spot": "ear-right", "color": "#2A2522"},
+                 {"spot": "back-left", "color": "#2A2522"}, {"spot": "flank-left", "color": "#D9924E"},
+                 {"spot": "flank-right", "color": "#D9924E"}, {"spot": "tail", "color": "#2A2522"},
+                 {"spot": "tail-tip", "color": "#D9924E"}]}
+    """#,
+    "tortie": #"""
+    {"name": "Tortie", "pattern": "solid",
+     "colors": {"fur": "#2B2320", "cream": "#2B2320", "paws": "#2B2320", "ears": "#8A5E52",
+                "nose": "#5A3E36", "eyes": "#D9A23A", "outline": "#110D0B"},
+     "patches": [{"spot": "forehead-right", "color": "#B8642E"}, {"spot": "eye-left", "color": "#8E4A22"},
+                 {"spot": "ear-right", "color": "#B8642E"}, {"spot": "back-right", "color": "#B8642E"},
+                 {"spot": "flank-left", "color": "#8E4A22"}, {"spot": "tail-tip", "color": "#B8642E"}],
+     "text": {"done": ["Done. Sass included.", "Tortitude: satisfied."]}}
+    """#,
+    "cow": #"""
+    {"name": "Cow", "pattern": "solid",
+     "colors": {"fur": "#F4F2EF", "cream": "#F4F2EF", "paws": "#F4F2EF", "ears": "#E3AFA6",
+                "nose": "#E3A3A0", "eyes": "#9CC36A", "outline": "#2A2626"},
+     "patches": [{"spot": "eye-left", "color": "#211E1E"}, {"spot": "ear-left", "color": "#211E1E"},
+                 {"spot": "crown", "color": "#211E1E"}, {"spot": "back-right", "color": "#211E1E"},
+                 {"spot": "flank-left", "color": "#211E1E"}, {"spot": "tail-tip", "color": "#211E1E"}],
+     "text": {"done": ["Moo. I mean, meow.", "Udderly done."]}}
     """#,
     "grey": #"""
     {"name": "Grey", "pattern": "solid",

@@ -79,9 +79,6 @@ Inside Claude Code:
 The plugin brings its own hooks and a prebuilt binary, so there's nothing to compile and no
 settings to edit. Send a prompt in a new session and the cat appears.
 
-While the repository is private, adding the marketplace only works for GitHub accounts with
-access to it, with git credentials set up (for example through `gh auth login`).
-
 ### From source
 
 ```bash
@@ -163,8 +160,8 @@ tail and yawns, every few seconds at random.
 
 ## Skins: make it look like your cat
 
-A skin is one JSON file with the cat's colors and, if you like, everything it says. Five are
-built in:
+A skin is one JSON file with the cat's colors, any patches (calico, tortie, spotted), and, if you
+like, everything it says. Eight are built in:
 
 ```bash
 claudecat skin tabby      # the default brown mackerel tabby
@@ -172,6 +169,7 @@ claudecat skin ginger
 claudecat skin tuxedo
 claudecat skin void       # a black cat
 claudecat skin grey
+claudecat skin calico     # also: tortie, cow (patched coats)
 claudecat skin reset
 ```
 
