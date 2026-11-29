@@ -1,5 +1,6 @@
 // Headless jitter check: runs CatBrain at 60 fps through long scenarios and reports any pose value
-// that reverses direction more than 3 times a second with a visible step.
+// that reverses direction more than 5 times a second with a visible step (normal blinks peak
+// around 4; the shaking this was written to catch measured about 18).
 // Run: ./Tests/run-jitter.sh
 import Foundation
 
@@ -45,7 +46,7 @@ func run(_ name: String, seconds: Double, mode: (Double) -> Mode,
         let r = reversals[i]
         var worst = 0, j = 0
         for k in r.indices { while r[k] - r[j] > 1 { j += 1 }; worst = max(worst, k - j + 1) }
-        if worst > 3 { report.append("\(fields[i].0)=\(worst)/s") }
+        if worst > 5 { report.append("\(fields[i].0)=\(worst)/s") }
     }
     if !report.isEmpty { flagged += 1 }
     print("\(name.padding(toLength: 28, withPad: " ", startingAt: 0)) \(report.isEmpty ? "ok" : report.joined(separator: "  "))")
