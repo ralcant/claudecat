@@ -414,7 +414,7 @@ struct DemoScene: View {
             ZStack {
                 Color.black.opacity(0.55 * a)
                 VStack(spacing: 10) {
-                    Text("claudecat").font(.system(size: 56, weight: .heavy, design: .rounded))
+                    wordmark.font(.system(size: 56, weight: .heavy, design: .rounded))
                     Text("A cat that keeps you company while Claude Code or Codex works")
                         .font(.system(size: 20, weight: .medium, design: .rounded)).opacity(0.85)
                 }
@@ -494,7 +494,7 @@ struct DemoScene: View {
                         drawCat(&ctx, pose, Skin.fallback.look)
                     }
                     .frame(width: 140, height: 130).scaleEffect(1.2)
-                    Text("claudecat").font(.system(size: 46, weight: .heavy, design: .rounded))
+                    wordmark.font(.system(size: 46, weight: .heavy, design: .rounded))
                     Text("Shows every session · acts like a cat · skins for your own cat · Claude Code and Codex")
                         .font(.system(size: 15, weight: .medium, design: .rounded)).opacity(0.8)
                     VStack(alignment: .leading, spacing: 4) {
@@ -517,6 +517,9 @@ struct DemoScene: View {
 let chatMode = ProcessInfo.processInfo.environment["DEMO_CHAT"] == "1"
 // Render only some moments (seconds, comma-separated): DEMO_ONLY=15.5,9
 let onlyTimes: [Double]? = ProcessInfo.processInfo.environment["DEMO_ONLY"]?.split(separator: ",").compactMap { Double($0) }
+
+/// "claude" in white, "cat" in the project's orange, as on the website.
+let wordmark = Text("claude") + Text("cat").foregroundColor(Color(hex: 0xEE8A63))
 
 // MARK: - Skins section data
 

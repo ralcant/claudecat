@@ -33,7 +33,7 @@ Claude Code and Codex, try every skin, and see real cat photos turned into skins
 | ![](design/snapshots/working.png) | **Working.** The card shows the session's name and what Claude is doing right now, taken from each tool call. A `+1` means another session is busy too. |
 | ![](design/snapshots/greeting.png) | **Just started.** Right after you send a prompt, the card shows the prompt. The cat greets you with a question-mark tail. |
 | ![](design/snapshots/attention.png) | **Needs you.** Claude is waiting for a permission or an answer. The card says why; the cat's eyes go wide and a `!` bounces. |
-| ![](design/snapshots/done.png) | **Done.** When the last busy session finishes, the cat yawns, shows a ✓, and slides away after a couple of seconds. |
+| ![](design/snapshots/done.png) | **Done.** When the last busy session finishes, the cat yawns, shows a ✓, and slides away after 10 seconds. |
 
 The name is the session title if you've set one with `/rename`, otherwise the project folder.
 Claude Code doesn't pass its auto-generated session titles to hooks, so those can't be shown.
@@ -231,7 +231,7 @@ permissions. It plays two roles:
 
 Everything stays on your Mac. claudecat makes no network requests. Per session it keeps the
 project folder name, which app and terminal tab it runs in, the first line of your latest prompt (up to 120 characters), and a short
-description of the current tool call, in `~/.claude-cat/sessions/`. Each file is deleted a few
+description of the current tool call, in `~/.claude-cat/sessions/`. Each file is deleted 10
 seconds after the session's turn ends, when the session closes, or after 6 hours at most.
 
 ## Troubleshooting

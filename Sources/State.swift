@@ -54,6 +54,9 @@ func writeRecord(_ record: SessionRecord, _ url: URL) {
     if let data = try? JSONEncoder().encode(r) { try? data.write(to: url, options: .atomic) }
 }
 
+/// How long a finished session stays on the card (the ✓) before the cat leaves.
+let doneLinger: TimeInterval = 10
+
 /// All live sessions. Expired "done" records, crashed sessions (6h) and old-format files are removed.
 func liveSessions() -> [SessionRecord] {
     let fm = FileManager.default
@@ -62,7 +65,7 @@ func liveSessions() -> [SessionRecord] {
     for f in (try? fm.contentsOfDirectory(at: sessionsDir, includingPropertiesForKeys: nil)) ?? [] {
         guard let r = readRecord(f) else { try? fm.removeItem(at: f); continue }
         let age = now.timeIntervalSince(r.updated)
-        if (r.mode == .done && age > 2.6) || age > 6 * 3600 { try? fm.removeItem(at: f); continue }
+        if (r.mode == .done && age > doneLinger) || age > 6 * 3600 { try? fm.removeItem(at: f); continue }
         out.append(r)
     }
     return out
