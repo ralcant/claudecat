@@ -18,7 +18,8 @@ claudecat — a cat that keeps you company while Claude Code works
   claudecat quit                 stop the overlay
 
   claudecat install-hooks        add hooks to ~/.claude/settings.json (not needed with the plugin)
-  claudecat uninstall-hooks
+  claudecat install-hooks --codex   add hooks to ~/.codex/hooks.json for Codex
+  claudecat uninstall-hooks [--codex]
   claudecat hook                 what Claude Code runs; reads the hook payload on stdin
 """
 
@@ -62,6 +63,7 @@ func demo() {
         ("looking", .working, 1.2, .mouse(CGPoint(x: -400, y: 10)), { $0.activity = "Reading upload.ts"; $0.activityAt = Date() }),
         ("hunting", .working, 0.9, .hunt, { _ in }),
         ("grooming", .working, 1.6, .action(.groom, 3.4), { _ in }),
+        ("codex", .attention, 1.2, .none, { $0.agent = "codex"; $0.message = "Wants your OK: running npm run build" }),
         ("paw", .working, 0.5, .action(.pawAway, 1.5), { _ in }),
         ("greeting", .working, 0.7, .action(.greet, 2.4), { $0.prompt = "add rate limiting to the upload endpoint"; $0.promptAt = Date() }),
         ("sleepy", .working, 70, .sleep, { _ in }),
@@ -126,7 +128,7 @@ case "run":
         withExtendedLifetime(overlay) { app.run() }
     }
 
-case "hook": handleHook()
+case "hook": handleHook(agent: args.contains("--codex") ? "codex" : nil)
 case "open":
     // Open a session as if its card were clicked: by id, or the most recently active one.
     let want = args.dropFirst().first
@@ -136,8 +138,8 @@ case "open":
 case "show", "working", "attention", "done", "hide", "clear": handleHook(override: cmd)
 case "demo": demo()
 case "skin": skinCommand(Array(args.dropFirst()))
-case "install-hooks": editHooks(install: true)
-case "uninstall-hooks": editHooks(install: false)
+case "install-hooks": editHooks(install: true, codex: args.contains("--codex"))
+case "uninstall-hooks": editHooks(install: false, codex: args.contains("--codex"))
 
 case "quit":
     if let s = try? String(contentsOfFile: lockPath, encoding: .utf8),

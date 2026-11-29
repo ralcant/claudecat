@@ -162,6 +162,13 @@ struct OverlayView: View {
                             .font(.system(size: 13.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(Accent.text)
                             .lineLimit(1)
+                        if model.session.agent == "codex" {
+                            Text("Codex")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(Accent.text.opacity(0.75))
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Capsule().fill(Color.white.opacity(0.12)))
+                        }
                         if model.others > 0 {
                             Text("+\(model.others)")
                                 .font(.system(size: 10, weight: .bold, design: .rounded))

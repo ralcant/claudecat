@@ -34,7 +34,14 @@ func describeTool(_ name: String, _ input: [String: Any]) -> String {
     case "WebFetch": return "Reading \((input["url"] as? String).flatMap { URL(string: $0)?.host } ?? "a web page")"
     case "WebSearch": return "Searching the web for “\(str("query") ?? "…")”"
     case "Task", "Agent": return "Sending a helper: \(str("description") ?? "subtask")"
-    case "TodoWrite": return "Updating the plan"
+    case "TodoWrite", "update_plan": return "Updating the plan"
+    // Codex
+    case "apply_patch": return describePatch(input["command"])
+    case "shell", "local_shell", "exec_command", "unified_exec":
+        let cmd = (input["command"] as? [String])?.joined(separator: " ") ?? (input["command"] as? String) ?? (input["cmd"] as? String)
+        return "Running \(oneLine(cmd, max: 48) ?? "a command")"
+    case "web_search": return "Searching the web"
+    case "view_image": return "Looking at an image"
     default:
         let parts = name.components(separatedBy: "__")
         let tool = (parts.count >= 3 ? parts[2] : name).replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "-", with: " ")
@@ -44,7 +51,24 @@ func describeTool(_ name: String, _ input: [String: Any]) -> String {
 
 /// One entry point for every hook event: `claudecat hook`.
 /// The older per-event commands (show / attention / done / clear) map onto it.
-func handleHook(override: String? = nil) {
+/// Codex edits files through `apply_patch`; name the file(s) from the patch headers.
+func describePatch(_ command: Any?) -> String {
+    let text = (command as? String) ?? (command as? [String])?.joined(separator: "\n") ?? ""
+    var files: [(verb: String, name: String)] = []
+    for line in text.split(separator: "\n") {
+        for (prefix, verb) in [("*** Update File: ", "Editing"), ("*** Add File: ", "Creating"), ("*** Delete File: ", "Deleting")]
+        where line.hasPrefix(prefix) {
+            files.append((verb, URL(fileURLWithPath: String(line.dropFirst(prefix.count))).lastPathComponent))
+        }
+    }
+    switch files.count {
+    case 0: return "Editing files"
+    case 1: return "\(files[0].verb) \(files[0].name)"
+    default: return "Editing \(files.count) files"
+    }
+}
+
+func handleHook(override: String? = nil, agent: String? = nil) {
     ensureDirs()
     let p = readPayload()
     let event = override ?? (p["hook_event_name"] as? String ?? "")
@@ -66,6 +90,7 @@ func handleHook(override: String? = nil) {
     case "UserPromptSubmit":
         var r = SessionRecord()
         r.id = sanitize(id)
+        r.agent = agent
         r.label = label
         r.prompt = oneLine(p["prompt"] as? String)
         r.promptAt = now
@@ -86,6 +111,7 @@ func handleHook(override: String? = nil) {
             return
         }
         r.id = sanitize(id)
+        r.agent = agent
         if r.mode == .done { r.started = now }
         r.waitingTool = nil
         if event == "PreToolUse" { r.lastTool = toolID }
@@ -108,6 +134,24 @@ func handleHook(override: String? = nil) {
         r.mode = .attention
         r.message = oneLine(p["message"] as? String, max: 80)
         r.waitingTool = r.lastTool
+        writeRecord(r, url)
+        ensureDaemon()
+
+    case "PermissionRequest":
+        // Codex asks for approval with its own event, carrying the tool it wants to run.
+        var r = existing ?? SessionRecord()
+        r.id = sanitize(id)
+        r.agent = agent
+        r.label = label
+        r.mode = .attention
+        if let tool = p["tool_name"] as? String {
+            let what = describeTool(tool, p["tool_input"] as? [String: Any] ?? [:])
+            r.message = "Wants your OK: \(what.prefix(1).lowercased() + what.dropFirst())"
+        } else {
+            r.message = nil
+        }
+        r.waitingTool = (p["tool_use_id"] as? String) ?? r.lastTool
+        attachHost(&r)
         writeRecord(r, url)
         ensureDaemon()
 
@@ -145,32 +189,53 @@ func isOurs(_ group: [String: Any]) -> Bool {
     return hooks.contains { ($0["command"] as? String)?.contains("claudecat") == true }
 }
 
-func editHooks(install: Bool) {
+// Codex reads hooks from ~/.codex/hooks.json, in the same shape. Its approval prompts arrive as
+// `PermissionRequest`, matchers are regexes (none = every tool), and SessionEnd allows at most 3 s.
+let codexHooksURL = ProcessInfo.processInfo.environment["CLAUDECAT_CODEX_HOOKS"].map { URL(fileURLWithPath: $0) }
+    ?? home.appendingPathComponent(".codex/hooks.json")
+
+let codexHookPlan: [(event: String, matcher: String?)] = [
+    ("UserPromptSubmit", nil),
+    ("PreToolUse", nil),
+    ("PostToolUse", nil),
+    ("PermissionRequest", nil),
+    ("Stop", nil),
+    ("SessionEnd", nil),
+]
+
+func editHooks(install: Bool, codex: Bool = false) {
+    let file = codex ? codexHooksURL : settingsURL
+    let plan = codex ? codexHookPlan : hookPlan
     var root: [String: Any] = [:]
-    if let data = try? Data(contentsOf: settingsURL) {
+    if let data = try? Data(contentsOf: file) {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            fputs("claudecat: \(settingsURL.path) is not valid JSON; not touching it.\n", stderr)
+            fputs("claudecat: \(file.path) is not valid JSON; not touching it.\n", stderr)
             exit(1)
         }
         root = obj
-        try? data.write(to: settingsURL.appendingPathExtension("claudecat-backup"))
+        try? data.write(to: file.appendingPathExtension("claudecat-backup"))
     }
     var hooks = root["hooks"] as? [String: Any] ?? [:]
     let exe = selfPath()
-    let events = Set(hookPlan.map(\.event)).union(hooks.keys)
+    let quoted = "'" + exe.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    let command = codex ? "\(quoted) hook --codex" : "\(quoted) hook"
+    let events = Set(plan.map(\.event)).union(hooks.keys)
     for event in events {
         var groups = (hooks[event] as? [[String: Any]] ?? []).filter { !isOurs($0) }
-        if install, let h = hookPlan.first(where: { $0.event == event }) {
-            let quoted = "'" + exe.replacingOccurrences(of: "'", with: "'\\''") + "'"
-            var g: [String: Any] = ["hooks": [["type": "command", "command": "\(quoted) hook", "timeout": 5]]]
+        if install, let h = plan.first(where: { $0.event == event }) {
+            let timeout = codex && event == "SessionEnd" ? 3 : 5
+            var g: [String: Any] = ["hooks": [["type": "command", "command": command, "timeout": timeout]]]
             if let m = h.matcher { g["matcher"] = m }
             groups.append(g)
         }
         hooks[event] = groups.isEmpty ? nil : groups
     }
     root["hooks"] = hooks.isEmpty ? nil : hooks
-    try? FileManager.default.createDirectory(at: settingsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     let out = try! JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-    try! out.write(to: settingsURL)
-    print(install ? "Installed claudecat hooks into \(settingsURL.path)" : "Removed claudecat hooks from \(settingsURL.path)")
+    try! out.write(to: file)
+    print(install ? "Installed claudecat hooks into \(file.path)" : "Removed claudecat hooks from \(file.path)")
+    if install && codex {
+        print("Codex runs new hooks only after you trust them: open Codex and run /hooks once.")
+    }
 }
