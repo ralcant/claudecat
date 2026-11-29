@@ -1,6 +1,6 @@
 # claudecat
 
-A cat that sits in the corner of your Mac while Claude Code works.
+A cat that sits in the corner of your Mac while Claude Code (or Codex) works.
 
 It shows which session is busy and what Claude is doing right now ("Editing upload.ts",
 "Run upload tests"), perks up when Claude needs your OK, and yawns when the turn is done. In
@@ -11,6 +11,7 @@ leans into your hand when you pet it, and does not like having its tail touched.
 
 - [What it shows](#what-it-shows)
 - [Install](#install)
+- [Codex](#codex)
 - [Using it](#using-it)
 - [The cat's behaviors](#the-cats-behaviors)
 - [Skins: make it look like your cat](#skins-make-it-look-like-your-cat)
@@ -37,6 +38,7 @@ Claude Code doesn't pass its auto-generated session titles to hooks, so those ca
 | Where the session runs | What a click does |
 |---|---|
 | Claude desktop app (Code tab) | Opens that exact session |
+| Codex in the ChatGPT app | Opens that exact Codex thread |
 | Terminal or iTerm2 | Brings the app forward and selects the tab running the session. The first time, macOS asks to allow controlling Terminal/iTerm2 |
 | VS Code, Cursor, other terminals | Brings the app forward (it can't pick the tab) |
 
@@ -45,7 +47,8 @@ waiting for you beats one that's working, and among equals the most recently act
 `+N` badge counts the other busy sessions. The cat leaves only when all of them are finished.
 
 **Where it works.** Claude Code in the terminal, the Claude desktop app's Code tab, and the IDE
-extensions: anything that runs Claude Code on your Mac. It can't show up for claude.ai chat or
+extensions: anything that runs Claude Code on your Mac. Codex CLI and the Codex app too (see
+[Codex](#codex)). It can't show up for claude.ai chat or
 for cloud and SSH sessions, because those don't run anything on your Mac.
 
 ## Install
@@ -80,6 +83,33 @@ the hooks to `~/.claude/settings.json`, after saving a backup to
 `~/.claude/settings.json.claudecat-backup`.
 
 Use one method, not both, or every hook will run twice.
+
+## Codex
+
+The same cat works for [Codex](https://developers.openai.com/codex), the CLI and the desktop
+app. Codex sessions get a small **Codex** tag on the card, and Claude Code and Codex sessions
+can run side by side under one cat.
+
+![A Codex session waiting for approval](design/snapshots/codex.png)
+
+Codex doesn't install hooks from plugins, so set it up with one command (from a clone of this
+repo, or with the binary that the Claude Code plugin installed):
+
+```bash
+claudecat install-hooks --codex
+```
+
+This adds claudecat's hooks to `~/.codex/hooks.json` (a backup is saved next to it), keeping any
+hooks you already have. Then open Codex and run `/hooks` once to review and trust them: Codex
+skips hooks until you do. Remove them with `claudecat uninstall-hooks --codex`.
+
+What's different from Claude Code:
+
+- **Needs you** comes from Codex's `PermissionRequest` event, and the card says what Codex wants
+  to run ("Wants your OK: running npm run build").
+- File edits show the file from the patch Codex applies ("Editing app.css").
+- The card's name is the project folder; Codex doesn't pass session titles to hooks.
+- Codex cloud tasks run elsewhere, so they can't show the cat.
 
 ## Using it
 

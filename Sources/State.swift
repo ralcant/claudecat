@@ -14,6 +14,7 @@ enum Mode: String, Codable { case working, attention, done }
 
 struct SessionRecord: Codable {
     var id: String?
+    var agent: String?            // nil = Claude Code, "codex" = Codex
     var mode: Mode = .working
     var label = "Claude"          // custom session title, else the project folder
     var prompt: String?
