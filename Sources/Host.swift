@@ -38,14 +38,27 @@ struct Host {
 
 /// Bring the session's app forward, and pick the exact session where the app allows it.
 @MainActor func openSession(_ r: SessionRecord) {
-    // The Claude desktop app opens a specific Code session from a link.
-    if let id = r.desktopSession, let url = URL(string: "claude://code/continue?session=\(id)") {
-        NSWorkspace.shared.open(url)
-        return
-    }
     let app = r.hostPID.flatMap { NSRunningApplication(processIdentifier: $0) }
         ?? r.hostApp.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
-    app?.activate()
+    let appURL = app?.bundleURL ?? r.hostApp.flatMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+    var did: [String] = []
+
+    // Since macOS 14 a background app can't just `activate()` another one, and the overlay is
+    // always in the background. Asking Launch Services to open the app does bring it forward.
+    if let appURL {
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+        NSWorkspace.shared.openApplication(at: appURL, configuration: config)
+        did.append("opened \(appURL.lastPathComponent)")
+    }
+
+    // The Claude desktop app can then switch to the exact Code session from a link.
+    if let id = r.desktopSession, let url = URL(string: "claude://code/continue?session=\(id)") {
+        NSWorkspace.shared.open(url)
+        did.append("sent \(url.absoluteString)")
+    }
+    defer { noteClick(r, did) }
+    if r.desktopSession != nil { return }
 
     // Terminal and iTerm2 can select the tab running the session by its tty.
     guard let tty = r.tty, let bundle = r.hostApp ?? app?.bundleIdentifier else { return }
@@ -89,4 +102,11 @@ struct Host {
     }
     var error: NSDictionary?
     NSAppleScript(source: script)?.executeAndReturnError(&error)
+    did.append(error == nil ? "selected tab \(tty)" : "couldn't select tab \(tty): \(error?["NSAppleScriptErrorMessage"] ?? "")")
+}
+
+/// What the last click did, for troubleshooting: ~/.claude-cat/last-click.txt
+@MainActor func noteClick(_ r: SessionRecord, _ did: [String]) {
+    let line = "\(Date()) \(r.label) app=\(r.hostApp ?? "unknown"): \(did.isEmpty ? "nothing to open (no app recorded)" : did.joined(separator: "; "))\n"
+    try? line.write(to: baseDir.appendingPathComponent("last-click.txt"), atomically: true, encoding: .utf8)
 }
