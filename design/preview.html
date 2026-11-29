@@ -107,6 +107,8 @@ h2 { font-family: var(--display); font-weight: 600; font-size: 1.35rem; margin: 
 .details .name em { font: 600 10.5px var(--body); font-style: normal; color: rgba(255,244,234,.42); margin-left: 6px; }
 .details .what { font: 600 11.5px/1.35 var(--body); color: rgba(255,244,234,.66); margin-top: 2px; }
 .details .time { font: 700 11px var(--body); font-variant-numeric: tabular-nums; color: rgba(255,244,234,.42); padding-top: 2px; }
+.details.tip { width: 280px; padding: 10px 14px; border-radius: 12px; }
+.details.tip .name { margin-bottom: 3px; }
 .details .foot { font: 600 10.5px var(--body); color: rgba(255,244,234,.38); padding: 4px 18px 10px; }
 .status .more { cursor: default; }
 .heart { position: absolute; color: #FF7A90; font-size: 14px; pointer-events: none; animation: rise 1.5s ease-out forwards; }
@@ -591,7 +593,7 @@ let others = 0;
 let agentMode = 'claude';
 const primaryAgent = () => agentMode === 'codex' ? 'codex' : 'claude';
 const otherAgent = () => agentMode === 'claude' ? 'claude' : 'codex';
-const needsMsg = () => primaryAgent() === 'codex' ? 'Wants your OK: running npm test -- upload' : 'Claude needs your permission to use Bash';
+const needsMsg = () => primaryAgent() === 'codex' ? 'Wants your OK: running npm test -- upload --coverage --runInBand --reporters=default' : 'Claude needs your permission to use Bash';
 
 const LINES = [
   '<span class="you">&gt; add rate limiting to the upload endpoint</span>', '',
@@ -690,10 +692,23 @@ function renderDetails() {
     <span class="time">${fmt(now - r.started)}</span></div>`).join('') +
     `<div class="foot">${rows.length > 1 ? 'Click a session to open it' : 'Click to open it'}</div>`;
 }
-function openDetails() { clearTimeout(leaveTimer); hoverTimer ??= setTimeout(() => { renderDetails(); detailsEl.classList.add('open'); }, 350); }
+let tipMode = false;
+function openDetails() { clearTimeout(leaveTimer); hoverTimer ??= setTimeout(() => { tipMode = false; detailsEl.classList.remove('tip'); renderDetails(); detailsEl.classList.add('open'); }, 350); }
+// The title tooltip: only when the card's title or status is cut off.
+function cutOff() { const t = $('title'), s = $('sub'); return t.scrollWidth > t.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1; }
+function openTip() {
+  if (!cutOff()) return;
+  clearTimeout(leaveTimer);
+  hoverTimer ??= setTimeout(() => {
+    tipMode = true; detailsEl.classList.add('tip');
+    detailsEl.innerHTML = `<div class="name">${$('title').textContent}</div><div class="what">${$('sub').textContent}</div>`;
+    detailsEl.classList.add('open');
+  }, 350);
+}
+for (const el of [$('title'), $('sub')]) { el.addEventListener('pointerenter', openTip); el.addEventListener('pointerleave', closeDetails); }
 function closeDetails() { clearTimeout(hoverTimer); hoverTimer = null; leaveTimer = setTimeout(() => detailsEl.classList.remove('open'), 300); }
 for (const el of [$('more'), detailsEl]) { el.addEventListener('pointerenter', openDetails); el.addEventListener('pointerleave', closeDetails); }
-setInterval(() => { if (detailsEl.classList.contains('open')) renderDetails(); if (!visible) detailsEl.classList.remove('open'); }, 1000);
+setInterval(() => { if (detailsEl.classList.contains('open') && !tipMode) renderDetails(); if (!visible) detailsEl.classList.remove('open'); }, 1000);
 
 for (const [id, kind, d] of [['a-groom', 'groom', 3.4], ['a-yawn', 'yawn', 1.7], ['a-greet', 'greet', 2.4]]) {
   $(id).addEventListener('click', () => brain.start(kind, performance.now() / 1000, d));

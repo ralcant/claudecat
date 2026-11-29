@@ -1,5 +1,5 @@
-// The details panel: hover the card's "+N" badge and it lists every live session in full,
-// each one clickable.
+// The panel above the card. Hover the "+N" badge and it lists every live session in full, each
+// one clickable; hover the card's title or status when they're cut off and it shows them in full.
 
 import AppKit
 import SwiftUI
@@ -16,6 +16,8 @@ func sessionStatus(_ r: SessionRecord, now: Date) -> String {
     }
 }
 
+enum DetailsMode { case sessions, title }
+
 func elapsed(since start: Date, now: Date) -> String {
     let s = max(0, Int(now.timeIntervalSince(start)))
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
@@ -26,6 +28,30 @@ struct DetailsView: View {
     var now: Date? = nil              // fixed time for snapshots
 
     var body: some View {
+        if model.detailsMode == .title { titleTooltip } else { sessionList }
+    }
+
+    /// The full title and status line of the session on the card.
+    var titleTooltip: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(model.session.label)
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(Accent.text)
+            Text(model.cardStatus)
+                .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                .foregroundStyle(Accent.text.opacity(0.66))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 252, alignment: .leading)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Accent.card))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .padding(10)
+        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+        .fixedSize()
+    }
+
+    var sessionList: some View {
         TimelineView(.periodic(from: .now, by: 1)) { tl in
             let now = self.now ?? tl.date
             let rows = model.sessions
@@ -92,9 +118,11 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// Shows the details panel above the card while the cursor rests on the "+N" badge or on the
-/// panel itself, with a short delay each way so it doesn't flicker.
+/// Shows the panel above the card while the cursor rests on the "+N" badge (the session list),
+/// on a cut-off title or status (the full text), or on the panel itself, with a short delay each
+/// way so it doesn't flicker.
 @MainActor final class DetailsController {
+    let model: CatModel
     let panel: NSPanel
     let host: FirstMouseHostingView<DetailsView>
     private var hoverSince: Double?
@@ -102,7 +130,11 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     private(set) var shown = false
 
 
+    /// The card's title and status lines, in the main panel's flipped coordinates.
+    static let textArea = CGRect(x: 168, y: 68, width: 172, height: 56)
+
     init(model: CatModel) {
+        self.model = model
         host = FirstMouseHostingView(rootView: DetailsView(model: model))
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.isOpaque = false
@@ -116,10 +148,14 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
 
     /// Called every frame with the card's screen frame.
     /// `badge` is the "+N" badge in the card's flipped coordinates (`.null` when there's none).
-    func update(t: Double, cardFrame: CGRect, badge: CGRect, visible: Bool) {
+    func update(t: Double, cardFrame: CGRect, badge: CGRect, titleCutOff: Bool, visible: Bool) {
         let m = NSEvent.mouseLocation
-        let onBadge = !badge.isNull && badge.insetBy(dx: -4, dy: -4).contains(CGPoint(x: m.x - cardFrame.minX, y: cardFrame.maxY - m.y))
-        let hovering = visible && (onBadge || (shown && panel.frame.contains(m)))
+        let p = CGPoint(x: m.x - cardFrame.minX, y: cardFrame.maxY - m.y)
+        let onBadge = !badge.isNull && badge.insetBy(dx: -4, dy: -4).contains(p)
+        let onTitle = titleCutOff && !onBadge && Self.textArea.contains(p)
+        if onBadge, model.detailsMode != .sessions { model.detailsMode = .sessions }
+        if onTitle, model.detailsMode != .title { model.detailsMode = .title }
+        let hovering = visible && (onBadge || onTitle || (shown && model.detailsMode == .sessions && panel.frame.contains(m)))
         if hovering {
             leftSince = nil
             hoverSince = hoverSince ?? t

@@ -124,7 +124,18 @@ func demo() {
         try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
             .write(to: URL(fileURLWithPath: dir).appendingPathComponent("details.png"))
     }
-    print("Wrote \(shots.count + 1) PNGs to \(dir)")
+    // The tooltip for a cut-off title and status.
+    let tip = CatModel()
+    tip.detailsMode = .title
+    tip.session.label = "Refactor the billing webhooks and add retries"
+    tip.cardStatus = "Claude needs your permission to run: npm run test -- billing/webhooks --watch=false"
+    let tr = ImageRenderer(content: DetailsView(model: tip, now: Date()).background(Color(hex: 0x6E7B8C)))
+    tr.scale = 2
+    if let img = tr.cgImage {
+        try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
+            .write(to: URL(fileURLWithPath: dir).appendingPathComponent("tooltip.png"))
+    }
+    print("Wrote \(shots.count + 2) PNGs to \(dir)")
 }
 
 // MARK: - CLI

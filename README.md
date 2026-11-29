@@ -40,6 +40,11 @@ open it.
 
 ![The details panel listing three sessions](design/snapshots/details.png)
 
+**Long names and statuses.** When the title or status line is cut off on the card, hover it to
+see the full text.
+
+![The tooltip with a full title and status](design/snapshots/tooltip.png)
+
 **Click the card to jump to that session.** Drag it to move it.
 
 | Where the session runs | What a click does |

@@ -80,6 +80,28 @@ struct Heart: Identifiable {
     private var lastMove: Double = 0
     var lastPose = Pose()
     var badgeFrame: CGRect = .null          // where the "+N" badge is, in panel coordinates
+    @Published var detailsMode = DetailsMode.sessions
+    var cardStatus = ""                     // the status line as the card shows it
+    var textCutOff = false                  // the card's title or status doesn't fit
+    private var measured: (String, String, Bool) = ("", "", false)
+
+    /// Whether the title or status line is truncated on the card (measured with the card's fonts).
+    func measure(label: String, status: String) {
+        let key = (label, status, others > 0)
+        guard key != measured else { return }
+        measured = key
+        func font(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+            let base = NSFont.systemFont(ofSize: size, weight: weight)
+            return base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
+        }
+        let titleFont = font(13.5, .semibold), statusFont = font(11.5, .medium)
+        let titleRoom: CGFloat = 166 - 14 - (others > 0 ? 34 : 0)
+        let titleWidth = (label as NSString).size(withAttributes: [.font: titleFont]).width
+        let statusHeight = (status as NSString).boundingRect(with: CGSize(width: 164, height: 1000),
+            options: [.usesLineFragmentOrigin], attributes: [.font: statusFont]).height
+        let line = statusFont.ascender - statusFont.descender + statusFont.leading
+        textCutOff = titleWidth > titleRoom || statusHeight > line * 2 + 1
+    }
     var onFrame: ((Double) -> Void)?        // per-frame work outside SwiftUI (the details panel)
 
     func pointer(at p: CGPoint) {
@@ -178,7 +200,9 @@ struct OverlayView: View {
                                 })
                         }
                     }
-                    Text(status(now: now, pose: pose))
+                    let statusText = status(now: now, pose: pose)
+                    let _ = (model.cardStatus = statusText, model.measure(label: model.session.label, status: statusText))
+                    Text(statusText)
                         .font(.system(size: 11.5, weight: .medium, design: .rounded))
                         .foregroundStyle(Accent.text.opacity(0.62))
                         .lineLimit(2)
@@ -340,7 +364,7 @@ final class TrackingView: NSView {
         model.onFrame = { [weak self] t in
             guard let self else { return }
             self.details.update(t: t, cardFrame: self.model.panelFrame, badge: self.model.others > 0 ? self.model.badgeFrame : .null,
-                                visible: self.model.visible)
+                                titleCutOff: self.model.textCutOff, visible: self.model.visible)
         }
         skinStamp = modified(skinURL)
         // The card can be dragged; keep cursor mapping (tail, paws, eyes) in step with it.
