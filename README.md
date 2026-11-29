@@ -24,6 +24,7 @@ Claude Code and Codex, try every skin, and see real cat photos turned into skins
 - [Troubleshooting](#troubleshooting)
 - [Uninstall](#uninstall)
 - [Development](#development)
+- [Contributing](CONTRIBUTING.md)
 
 ## What it shows
 
@@ -310,10 +311,15 @@ optionally give a link that opens a session in its app. List it in `allAgents`, 
 
 Set `CLAUDECAT_DEBUG=/tmp/frames.txt` when running `claudecat run` to log frame times.
 
-**Releasing.** Bump `version` in `.claude-plugin/plugin.json` (Claude Code keeps users on the
-installed version until it changes), run `./build.sh`, commit the rebuilt `bin/claudecat`, and
-push. Users get it once their copy of the marketplace refreshes: `claude plugin marketplace
-update claudecat` from a terminal, or the update option for the marketplace in `/plugin`.
+**Contributing.** Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). The one
+rule: pull requests change source only, never `bin/claudecat`, which plugin users run directly.
+CI builds and tests every pull request and rejects ones that touch `bin/`.
+
+**Releasing.** `./release.sh 0.11.0` pulls `main`, rebuilds `bin/claudecat` from the reviewed
+source, runs the checks, bumps the plugin version (Claude Code keeps users on the installed
+version until it changes), commits, tags, pushes and creates a GitHub release. Users get it once
+their copy of the marketplace refreshes: `claude plugin marketplace update claudecat` from a
+terminal, or the update option for the marketplace in `/plugin`.
 
 ## License
 

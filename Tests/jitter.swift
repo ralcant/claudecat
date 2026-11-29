@@ -11,6 +11,8 @@ let fields: [(String, (Pose) -> CGFloat, CGFloat)] = [
     ("tailAmp", { $0.tailAmp }, 0.2), ("sleepy", { $0.sleepy }, 0.02), ("purr", { $0.purr }, 0.02),
 ]
 
+var flagged = 0
+
 func run(_ name: String, seconds: Double, mode: (Double) -> Mode,
          pet: (Double) -> Bool = { _ in false }, tail: (Double) -> Bool = { _ in false },
          mouse: (Double) -> CGPoint? = { _ in nil }) {
@@ -45,6 +47,7 @@ func run(_ name: String, seconds: Double, mode: (Double) -> Mode,
         for k in r.indices { while r[k] - r[j] > 1 { j += 1 }; worst = max(worst, k - j + 1) }
         if worst > 3 { report.append("\(fields[i].0)=\(worst)/s") }
     }
+    if !report.isEmpty { flagged += 1 }
     print("\(name.padding(toLength: 28, withPad: " ", startingAt: 0)) \(report.isEmpty ? "ok" : report.joined(separator: "  "))")
 }
 
@@ -61,3 +64,6 @@ run("cursor resting on head", seconds: 120, mode: { _ in .working },
 run("petting strokes", seconds: 120, mode: { _ in .working }, pet: { s in sin(s * 0.5) > 0 })
 run("tail touches", seconds: 120, mode: { _ in .working }, tail: { s in s.truncatingRemainder(dividingBy: 6) < 0.4 })
 run("mode flapping (multi-session)", seconds: 240, mode: { s in Int(s / 0.8) % 2 == 0 ? .working : .attention })
+
+// Exit status for CI and release.sh: non-zero when anything shook.
+exit(flagged == 0 ? 0 : 1)

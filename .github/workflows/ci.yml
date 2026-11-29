@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # Plugin users run bin/claudecat straight from this repo, and a binary can't be reviewed, so
+  # only the maintainer changes it (with ./release.sh). Pull requests change source only.
+  binary-guard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pull requests from contributors must not change bin/
+        if: github.event.pull_request.user.login != github.repository_owner
+        run: |
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- bin/)
+          if [ -n "$changed" ]; then
+            echo "::error::This pull request changes $changed. Please leave bin/ out: the maintainer rebuilds the binary from source when releasing."
+            exit 1
+          fi
+
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (universal binary)
+        run: ./build.sh
+      - name: Behavior check (no animation shakes)
+        run: ./Tests/run-jitter.sh
+      - name: Hook payloads round-trip
+        run: |
+          B=./bin/claudecat
+          echo '{"hook_event_name":"UserPromptSubmit","session_id":"ci","cwd":"/x/api","prompt":"hi"}' | $B hook
+          echo '{"hook_event_name":"PreToolUse","session_id":"ci","tool_name":"Edit","tool_use_id":"t1","tool_input":{"file_path":"/x/a.ts"}}' | $B hook
+          python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude-cat/sessions/ci.json')));assert d['activity']=='Editing a.ts',d"
+          echo '{"hook_event_name":"PermissionRequest","session_id":"cx","tool_name":"Bash","tool_input":{"command":"ls"}}' | $B hook --agent codex
+          python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/.claude-cat/sessions/cx.json')));assert d['mode']=='attention',d"
+          $B quit || true
+      - name: Skins parse
+        run: |
+          for f in design/examples/*.json; do ./bin/claudecat snapshot "$RUNNER_TEMP/skin-check" --skin "$f" --only working; done
+      - name: Plugin manifest
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude plugin validate .

@@ -1,0 +1,29 @@
+name: Bug report
+description: Something isn't working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: [Claude Code (terminal), Claude Code (desktop app), Claude Code (IDE extension), Codex CLI, Codex app, Other]
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: macOS version, and the claudecat version from /plugin (or the commit if built from source)
+      placeholder: macOS 15.3, claudecat 0.10.0
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else
+      description: Screenshots, `cat ~/.claude-cat/sessions/*.json` while it happens, or `cat ~/.claude-cat/last-click.txt` for clicks.
