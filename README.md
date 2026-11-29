@@ -9,7 +9,9 @@ leans into your hand when you pet it, and does not like having its tail touched.
 
 ![claudecat in action: working, petting, the session list, a permission prompt, the tail, and done](design/demo.gif)
 
-[Watch the full video (MP4, 27 s)](https://github.com/ralcant/claudecat/raw/main/design/demo.mp4)
+**[Try the interactive demo](https://ralcant.github.io/claudecat/)**: pet the cat, switch between
+Claude Code and Codex, try every skin, and see real cat photos turned into skins. Or
+[watch the full video (MP4, 27 s)](https://github.com/ralcant/claudecat/raw/main/design/demo.mp4).
 
 - [What it shows](#what-it-shows)
 - [Install](#install)
