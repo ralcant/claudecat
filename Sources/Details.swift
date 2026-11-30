@@ -130,6 +130,9 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     private(set) var shown = false
 
 
+    /// Extra room around the small "+N" badge for hovering and clicking.
+    static let badgeSlop: CGFloat = 8
+
     /// The card's title and status lines, in the main panel's flipped coordinates.
     static let textArea = CGRect(x: 168, y: 68, width: 172, height: 56)
 
@@ -149,9 +152,19 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     /// Called every frame with the card's screen frame.
     /// `badge` is the "+N" badge in the card's flipped coordinates (`.null` when there's none).
     func update(t: Double, cardFrame: CGRect, badge: CGRect, titleCutOff: Bool, visible: Bool) {
-        let m = NSEvent.mouseLocation
+        var m = NSEvent.mouseLocation
+        // Test hook: CLAUDECAT_TEST_HOVER=<log file> acts as if the cursor rests on the +1 and logs.
+        let testLog = ProcessInfo.processInfo.environment["CLAUDECAT_TEST_HOVER"]
+        if testLog != nil, !badge.isNull { m = CGPoint(x: cardFrame.minX + badge.midX, y: cardFrame.maxY - badge.midY) }
+        defer {
+            if let testLog, Int(t * 4) != Int((t - 1.0 / 60) * 4) {
+                let line = "t=\(String(format: "%.2f", t)) others=\(model.others) badgeFrame=\(model.badgeFrame) badge=\(badge) card=\(cardFrame) shown=\(shown) panel=\(panel.frame) visible=\(panel.isVisible) alpha=\(panel.alphaValue)\n"
+                if let h = FileHandle(forWritingAtPath: testLog) { h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close() }
+                else { try? line.write(toFile: testLog, atomically: true, encoding: .utf8) }
+            }
+        }
         let p = CGPoint(x: m.x - cardFrame.minX, y: cardFrame.maxY - m.y)
-        let onBadge = !badge.isNull && badge.insetBy(dx: -4, dy: -4).contains(p)
+        let onBadge = !badge.isNull && badge.insetBy(dx: -Self.badgeSlop, dy: -Self.badgeSlop).contains(p)
         let onTitle = titleCutOff && !onBadge && Self.textArea.contains(p)
         if onBadge, model.detailsMode != .sessions { model.detailsMode = .sessions }
         if onTitle, model.detailsMode != .title { model.detailsMode = .title }
@@ -159,7 +172,7 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
         if hovering {
             leftSince = nil
             hoverSince = hoverSince ?? t
-            if !shown, t - hoverSince! > 0.35 { show(above: cardFrame) }
+            if !shown, t - hoverSince! > 0.2 { show(above: cardFrame) }
         } else {
             hoverSince = nil
             leftSince = leftSince ?? t
@@ -181,6 +194,11 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
+    }
+
+    /// Clicking the "+N" opens the list right away (or closes it).
+    func toggle(above card: CGRect) {
+        if shown { hide() } else { model.detailsMode = .sessions; show(above: card) }
     }
 
     func hide() {

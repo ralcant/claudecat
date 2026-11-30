@@ -104,6 +104,7 @@ struct Heart: Identifiable {
         textCutOff = titleWidth > titleRoom || statusHeight > line * 2 + 1
     }
     var onFrame: ((Double) -> Void)?        // per-frame work outside SwiftUI (the details panel)
+    var onBadgeClick: (() -> Void)?
 
     func pointer(at p: CGPoint) {
         let c = CGPoint(x: p.x - catOrigin.x, y: p.y - catOrigin.y)
@@ -329,7 +330,15 @@ final class TrackingView: NSView {
     }
     override func mouseUp(with event: NSEvent) {
         guard !dragged else { return }
-        MainActor.assumeIsolated { openSession(model.session) }
+        let p = convert(event.locationInWindow, from: nil)
+        MainActor.assumeIsolated {
+            // The "+N" badge opens the session list; anywhere else opens the session on the card.
+            if model.others > 0, model.badgeFrame.insetBy(dx: -DetailsController.badgeSlop, dy: -DetailsController.badgeSlop).contains(p) {
+                model.onBadgeClick?()
+            } else {
+                openSession(model.session)
+            }
+        }
     }
 
     override func mouseMoved(with event: NSEvent) {
@@ -362,6 +371,10 @@ final class TrackingView: NSView {
         panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = TrackingView(model: model)
+        model.onBadgeClick = { [weak self] in
+            guard let self else { return }
+            self.details.toggle(above: self.model.panelFrame)
+        }
         model.onFrame = { [weak self] t in
             guard let self else { return }
             self.details.update(t: t, cardFrame: self.model.panelFrame, badge: self.model.others > 0 ? self.model.badgeFrame : .null,
