@@ -86,17 +86,15 @@ struct DetailsView: View {
                 .shadow(color: accent.opacity(0.8), radius: 3)
                 .padding(.top, 5)
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(r.label)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(Accent.text)
-                        .lineLimit(2)
-                    if mixed {
-                        Text(agent(r.agent).name)
-                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(Accent.text.opacity(0.42))
-                    }
-                }
+                // The agent's name follows the title inline, so a long title can use the full width.
+                (Text(r.label)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundColor(Accent.text)
+                 + Text(mixed ? "  " + agent(r.agent).name : "")
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundColor(Accent.text.opacity(0.42)))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(sessionStatus(r, now: now))
                     .font(.system(size: 11.5, weight: .medium, design: .rounded))
                     .foregroundStyle(Accent.text.opacity(0.66))

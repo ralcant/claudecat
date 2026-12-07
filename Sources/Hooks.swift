@@ -79,8 +79,8 @@ func handleHook(agent a: Agent, override: String? = nil) {
     let now = Date()
     // The session's own title (as the app's sidebar shows it) once it has one; until then the
     // project folder. A title, once seen, sticks even on events whose payload doesn't carry it.
-    let title = oneLine(p["session_title"] as? String, max: 40)
-        ?? (p["transcript_path"] as? String).flatMap(transcriptTitle).flatMap { oneLine($0, max: 40) }
+    let title = oneLine(p["session_title"] as? String, max: 120)
+        ?? (p["transcript_path"] as? String).flatMap(transcriptTitle).flatMap { oneLine($0, max: 120) }
         ?? (existing?.titled == true ? existing?.label : nil)
     let label = title
         ?? (p["cwd"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent }

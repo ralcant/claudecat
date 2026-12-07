@@ -118,7 +118,7 @@ func demo() {
     model.sessions = [
         rec("api", "claude", .attention, 4.2) { $0.message = "Claude needs your permission to use Bash" },
         rec("website", "codex", .working, 1.4) { $0.activity = "Editing hero-section.tsx"; $0.activityAt = Date() },
-        rec("Refactor the billing webhooks and add retries", "claude", .working, 12.6) {
+        rec("Refactor the billing webhooks so failed deliveries retry with backoff", "claude", .working, 12.6) {
             $0.prompt = "refactor the billing webhooks so failed deliveries retry with backoff, and add tests"
         },
     ]
