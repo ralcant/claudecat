@@ -16,7 +16,8 @@ struct SessionRecord: Codable {
     var id: String?
     var agent: String?            // nil = Claude Code, "codex" = Codex
     var mode: Mode = .working
-    var label = "Claude"          // custom session title, else the project folder
+    var label = "Claude"          // the session's title, else the project folder
+    var titled: Bool?             // label is the session's real title
     var prompt: String?
     var promptAt: Date?
     var activity: String?         // "Editing upload.ts"
@@ -57,7 +58,17 @@ func writeRecord(_ record: SessionRecord, _ url: URL) {
 /// How long a finished session stays on the card (the ✓) before the cat leaves.
 let doneLinger: TimeInterval = 10
 
-/// All live sessions. Expired "done" records, crashed sessions (6h) and old-format files are removed.
+/// A working session that hasn't sent an event for this long ended without telling us.
+let workingTimeout: TimeInterval = 30 * 60
+
+/// Forget a session (right-click on the card).
+func dismissSession(_ id: String?) {
+    guard let id else { return }
+    try? FileManager.default.removeItem(at: sessionFile(id))
+}
+
+/// All live sessions. Expired "done" records, crashed sessions (6h), silent "working" ones (30 min)
+/// and old-format files are removed.
 func liveSessions() -> [SessionRecord] {
     let fm = FileManager.default
     let now = Date()
@@ -65,7 +76,7 @@ func liveSessions() -> [SessionRecord] {
     for f in (try? fm.contentsOfDirectory(at: sessionsDir, includingPropertiesForKeys: nil)) ?? [] {
         guard let r = readRecord(f) else { try? fm.removeItem(at: f); continue }
         let age = now.timeIntervalSince(r.updated)
-        if (r.mode == .done && age > doneLinger) || age > 6 * 3600 { try? fm.removeItem(at: f); continue }
+        if (r.mode == .done && age > doneLinger) || (r.mode == .working && age > workingTimeout) || age > 6 * 3600 { try? fm.removeItem(at: f); continue }
         out.append(r)
     }
     return out

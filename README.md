@@ -30,7 +30,7 @@ Claude Code and Codex, try every skin, and see real cat photos turned into skins
 
 | | |
 |---|---|
-| ![](design/snapshots/working.png) | **Working.** The card shows the session's name and what Claude is doing right now, taken from each tool call. A `+1` means another session is busy too. |
+| ![](design/snapshots/working.png) | **Working.** The card's title is always the session's title (as the app's sidebar shows it); the line under it is what Claude is doing right now, or the cat's own commentary, taken from each tool call. A `+1` means another session is busy too. |
 | ![](design/snapshots/greeting.png) | **Just started.** Right after you send a prompt, the card shows the prompt. The cat greets you with a question-mark tail. |
 | ![](design/snapshots/attention.png) | **Needs you.** Claude is waiting for a permission or an answer. The card says why; the cat's eyes go wide and a `!` bounces. |
 | ![](design/snapshots/done.png) | **Done.** When the last busy session finishes, the cat yawns, shows a ✓, and slides away after 10 seconds. |
@@ -50,7 +50,7 @@ see the full text.
 
 ![The tooltip with a full title and status](design/snapshots/tooltip.png)
 
-**Click the card to jump to that session.** Drag it to move it.
+**Click the card to jump to that session.** Drag it to move it. Right-click it to send the cat away for that session. If a turn ends on an error (a usage limit, an outage), the cat leaves on its own.
 
 | Where the session runs | What a click does |
 |---|---|

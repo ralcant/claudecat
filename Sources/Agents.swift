@@ -58,6 +58,7 @@ struct ClaudeCode: Agent {
         HookSpec(event: "PostToolUse", matcher: "*"),
         HookSpec(event: "Notification", matcher: "permission_prompt|elicitation_dialog|agent_needs_input"),
         HookSpec(event: "Stop"),
+        HookSpec(event: "StopFailure"),      // the turn ended on an API error: a usage limit, an outage
         HookSpec(event: "SessionEnd"),
     ]
     let setupNote: String? = nil
@@ -76,7 +77,7 @@ struct ClaudeCode: Agent {
             if let type = p["notification_type"] as? String,
                !["permission_prompt", "elicitation_dialog", "agent_needs_input"].contains(type) { return nil }
             return .needsYou(message: oneLine(p["message"] as? String, max: 80), toolID: nil, midTurnOnly: true)
-        case "Stop", "done", "hide": return .stop
+        case "Stop", "StopFailure", "done", "hide": return .stop
         case "SessionEnd", "clear": return .end
         default: return nil
         }

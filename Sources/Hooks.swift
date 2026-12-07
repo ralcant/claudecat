@@ -77,7 +77,12 @@ func handleHook(agent a: Agent, override: String? = nil) {
     let url = sessionFile(id)
     let existing = readRecord(url)
     let now = Date()
-    let label = oneLine(p["session_title"] as? String, max: 40)
+    // The session's own title (as the app's sidebar shows it) once it has one; until then the
+    // project folder. A title, once seen, sticks even on events whose payload doesn't carry it.
+    let title = oneLine(p["session_title"] as? String, max: 40)
+        ?? (p["transcript_path"] as? String).flatMap(transcriptTitle).flatMap { oneLine($0, max: 40) }
+        ?? (existing?.titled == true ? existing?.label : nil)
+    let label = title
         ?? (p["cwd"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent }
         ?? existing?.label ?? a.name
 
@@ -92,6 +97,7 @@ func handleHook(agent a: Agent, override: String? = nil) {
         r.id = sanitize(id)
         r.agent = a.id
         r.label = label
+        r.titled = title != nil
         attachHost(&r)
         return r
     }
@@ -106,6 +112,7 @@ func handleHook(agent a: Agent, override: String? = nil) {
         r.id = sanitize(id)
         r.agent = a.id
         r.label = label
+        r.titled = title != nil
         r.prompt = oneLine(text)
         r.promptAt = now
         if let e = existing {
@@ -192,4 +199,19 @@ func editHooks(install: Bool, agent a: Agent) {
     try! out.write(to: file)
     print(install ? "Installed claudecat hooks for \(a.name) into \(file.path)" : "Removed claudecat hooks from \(file.path)")
     if install, let note = a.setupNote { print(note) }
+}
+
+/// The latest title Claude Code saved for a session (generated or set with /rename): the last
+/// `custom-title` entry in its transcript. Only the end of the file is read; titles are re-saved often.
+func transcriptTitle(_ path: String) -> String? {
+    guard let h = FileHandle(forReadingAtPath: path) else { return nil }
+    defer { try? h.close() }
+    let size = (try? h.seekToEnd()) ?? 0
+    try? h.seek(toOffset: size > 1_000_000 ? size - 1_000_000 : 0)
+    guard let data = try? h.readToEnd(), let text = String(data: data, encoding: .utf8) else { return nil }
+    for line in text.split(separator: "\n").reversed() where line.contains("\"custom-title\"") {
+        if let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+           let t = obj["customTitle"] as? String, !t.isEmpty { return t }
+    }
+    return nil
 }

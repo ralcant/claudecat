@@ -105,6 +105,7 @@ struct Heart: Identifiable {
     }
     var onFrame: ((Double) -> Void)?        // per-frame work outside SwiftUI (the details panel)
     var onBadgeClick: (() -> Void)?
+    var onDismiss: (() -> Void)?
 
     func pointer(at p: CGPoint) {
         let c = CGPoint(x: p.x - catOrigin.x, y: p.y - catOrigin.y)
@@ -251,8 +252,7 @@ struct OverlayView: View {
     }
 
     func elapsed(now: Date) -> String {
-        let s = max(0, Int(now.timeIntervalSince(model.since)))
-        return String(format: "%d:%02d", s / 60, s % 60)
+        claudecat.elapsed(since: model.since, now: now)
     }
 
     @ViewBuilder func progress(t: Double, accent: Color) -> some View {
@@ -321,6 +321,13 @@ final class TrackingView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { dragged = false; down = event }
+    /// Right-click sends the cat away for this session (if it's stuck, or you just don't need it).
+    override func rightMouseUp(with event: NSEvent) {
+        MainActor.assumeIsolated {
+            dismissSession(model.session.id)
+            model.onDismiss?()
+        }
+    }
     override func mouseDragged(with event: NSEvent) {
         guard !dragged, let down else { return }
         let a = down.locationInWindow, b = event.locationInWindow
@@ -371,6 +378,7 @@ final class TrackingView: NSView {
         panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = TrackingView(model: model)
+        model.onDismiss = { [weak self] in self?.poll() }
         model.onBadgeClick = { [weak self] in
             guard let self else { return }
             self.details.toggle(above: self.model.panelFrame)
