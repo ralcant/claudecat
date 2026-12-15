@@ -50,7 +50,7 @@ see the full text.
 
 ![The tooltip with a full title and status](design/snapshots/tooltip.png)
 
-**Click the card to jump to that session.** Drag it to move it. Right-click it to send the cat away for that session. If a turn ends on an error (a usage limit, an outage), the cat leaves on its own.
+**Click the card to jump to that session.** Drag it to move it. Right-click it to send the cat away for that session. If you stop a turn, or it ends on an error (a usage limit, an outage), the cat leaves on its own.
 
 | Where the session runs | What a click does |
 |---|---|

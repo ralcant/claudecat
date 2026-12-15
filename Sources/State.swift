@@ -29,6 +29,7 @@ struct SessionRecord: Codable {
     var hostApp: String?
     var tty: String?
     var desktopSession: String?
+    var transcript: String?       // the session's history file, to notice a turn you stopped
     var started = Date()
     var updated = Date()
 }
@@ -77,9 +78,41 @@ func liveSessions() -> [SessionRecord] {
         guard let r = readRecord(f) else { try? fm.removeItem(at: f); continue }
         let age = now.timeIntervalSince(r.updated)
         if (r.mode == .done && age > doneLinger) || (r.mode == .working && age > workingTimeout) || age > 6 * 3600 { try? fm.removeItem(at: f); continue }
+        if r.mode != .done, age > 2, wasInterrupted(r) {
+            var d = r; d.mode = .done; d.message = nil; d.waitingTool = nil
+            writeRecord(d, f)
+            out.append(d); continue
+        }
         out.append(r)
     }
     return out
+}
+
+/// Pressing stop (Esc) in Claude Code fires no hook: it only leaves "[Request interrupted by user]"
+/// as the last message in the session's history. Checked when the history changed after the last event.
+private var interruptChecked: [String: Date] = [:]
+
+func wasInterrupted(_ r: SessionRecord) -> Bool {
+    guard let path = r.transcript,
+          let mtime = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date,
+          mtime > r.updated, interruptChecked[path] != mtime else { return false }
+    interruptChecked[path] = mtime
+    guard let h = FileHandle(forReadingAtPath: path) else { return false }
+    defer { try? h.close() }
+    let size = (try? h.seekToEnd()) ?? 0
+    try? h.seek(toOffset: size > 65_536 ? size - 65_536 : 0)
+    guard let data = try? h.readToEnd(), let text = String(data: data, encoding: .utf8) else { return false }
+    // The last message, ignoring bookkeeping entries (titles, snapshots, ...).
+    for line in text.split(separator: "\n").reversed() {
+        guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              let type = obj["type"] as? String, type == "user" || type == "assistant" else { continue }
+        guard type == "user", let msg = obj["message"] as? [String: Any] else { return false }
+        let content = msg["content"]
+        let texts = (content as? String).map { [$0] }
+            ?? (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+        return texts.contains { $0.hasPrefix("[Request interrupted by user") }
+    }
+    return false
 }
 
 // MARK: - Overlay process

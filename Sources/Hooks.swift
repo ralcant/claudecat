@@ -98,6 +98,7 @@ func handleHook(agent a: Agent, override: String? = nil) {
         r.agent = a.id
         r.label = label
         r.titled = title != nil
+        r.transcript = p["transcript_path"] as? String ?? r.transcript
         attachHost(&r)
         return r
     }
@@ -113,6 +114,7 @@ func handleHook(agent a: Agent, override: String? = nil) {
         r.agent = a.id
         r.label = label
         r.titled = title != nil
+        r.transcript = p["transcript_path"] as? String ?? existing?.transcript
         r.prompt = oneLine(text)
         r.promptAt = now
         if let e = existing {
