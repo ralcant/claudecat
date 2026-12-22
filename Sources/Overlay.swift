@@ -378,10 +378,12 @@ final class TrackingView: NSView {
         panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = TrackingView(model: model)
+        panel.keepOnScreen()
+        _ = details
         model.onDismiss = { [weak self] in self?.poll() }
         model.onBadgeClick = { [weak self] in
             guard let self else { return }
-            self.details.toggle(above: self.model.panelFrame)
+            self.details.open(above: self.model.panelFrame)
         }
         model.onFrame = { [weak self] t in
             guard let self else { return }
@@ -454,8 +456,7 @@ final class TrackingView: NSView {
                             width: panelSize.width, height: panelSize.height)
         model.panelFrame = target
         panel.setFrame(target.offsetBy(dx: 0, dy: -18), display: false)
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
+        panel.ignoresMouseEvents = false
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.4
             ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1.15)
@@ -467,15 +468,11 @@ final class TrackingView: NSView {
     func hide() {
         model.visible = false
         if details.shown { details.hide() }
-        NSAnimationContext.runAnimationGroup({ ctx in
+        panel.ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.35
             panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, !self.model.visible else { return }
-                self.panel.orderOut(nil)
-            }
-        })
+        }
     }
 }
 

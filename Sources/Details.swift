@@ -112,6 +112,18 @@ struct DetailsView: View {
 }
 
 /// Lets the first click on a non-activating panel reach SwiftUI.
+extension NSPanel {
+    /// Put the panel on screen once, invisible, and leave it there: showing and hiding it then only
+    /// changes its opacity. A long-running overlay can reach a state where macOS no longer puts newly
+    /// ordered-in windows on any Space (`isVisible` is true, `isOnActiveSpace` is false), while windows
+    /// that are already up keep working. So never order out a panel that has to come back.
+    func keepOnScreen() {
+        alphaValue = 0
+        ignoresMouseEvents = true
+        orderFrontRegardless()
+    }
+}
+
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -145,6 +157,7 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.contentView = host
+        panel.keepOnScreen()
     }
 
     /// Called every frame with the card's screen frame.
@@ -189,23 +202,20 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     private func show(above card: CGRect) {
         shown = true
         place(above: card)
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
+        panel.ignoresMouseEvents = false
         NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
     }
 
-    /// Clicking the "+N" opens the list right away (or closes it).
-    func toggle(above card: CGRect) {
-        if shown { hide() } else { model.detailsMode = .sessions; show(above: card) }
+    /// Clicking the "+N" opens the list right away. It closes when the cursor leaves, as with
+    /// hovering: closing on click would fight the hover, which reopens it on the next frame.
+    func open(above card: CGRect) {
+        model.detailsMode = .sessions
+        if !shown { show(above: card) }
     }
 
     func hide() {
         shown = false
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.15; panel.animator().alphaValue = 0 }, completionHandler: { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, !self.shown else { return }
-                self.panel.orderOut(nil)
-            }
-        })
+        panel.ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 0 }
     }
 }
